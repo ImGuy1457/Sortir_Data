@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Universal Excel Engine</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #060d1a;
+  --surface:  #0d1b2e;
+  --border:   #1e3a5f;
+  --accent:   #00d4ff;
+  --accent2:  #facc15;
+  --green:    #22d3a0;
+  --red:      #f87171;
+  --orange:   #fb923c;
+  --purple:   #a78bfa;
+  --text:     #e2e8f0;
+  --muted:    #64748b;
+  --hover:    #0f2540;
+  --row-even: #0b1728;
+  --row-odd:  #060d1a;
+  --edit-bg:  #091e3a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);
+  min-height:100vh;padding:20px 24px;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%,rgba(0,212,255,.08),transparent),
+    radial-gradient(ellipse 40% 30% at 80% 80%,rgba(34,211,160,.05),transparent);
+}
+
+/* HEADER */
+.header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.header-icon{
+  width:44px;height:44px;
+  background:linear-gradient(135deg,var(--accent),var(--green));
+  border-radius:12px;display:grid;place-items:center;font-size:20px;
+  box-shadow:0 0 20px rgba(0,212,255,.3);flex-shrink:0;
+}
+.header h1{
+  font-size:1.4rem;font-weight:700;letter-spacing:-.02em;
+  background:linear-gradient(90deg,#fff,var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.header p{color:var(--muted);font-size:.78rem;margin-top:2px}
+
+/* TOOLBAR */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.toolbar-group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.toolbar-divider{width:1px;height:30px;background:var(--border);flex-shrink:0}
+.toolbar-label{font-size:.68rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-family:'Space Mono',monospace;padding:0 2px;white-space:nowrap}
+
+/* BUTTONS */
+.btn{
+  display:inline-flex;align-items:center;gap:5px;padding:8px 14px;
+  border:none;border-radius:8px;font-family:'Sora',sans-serif;
+  font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s;
+  letter-spacing:.01em;white-space:nowrap;
+}
+.btn-primary   {background:var(--accent);color:#000}
+.btn-secondary {background:var(--surface);color:var(--accent);border:1px solid var(--border)}
+.btn-success   {background:var(--green);color:#000}
+.btn-warning   {background:var(--orange);color:#fff}
+.btn-danger    {background:var(--red);color:#fff}
+.btn-danger-sm {background:transparent;color:var(--red);border:1px solid rgba(248,113,113,.4)}
+.btn-delete    {background:transparent;color:var(--red);border:1px solid var(--red);padding:3px 7px;font-size:.72rem;border-radius:5px;cursor:pointer}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.1)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;filter:none}
+
+.file-label{
+  display:inline-flex;align-items:center;gap:5px;padding:8px 14px;
+  background:var(--surface);border:1px dashed var(--border);border-radius:8px;
+  font-size:.8rem;font-weight:600;color:var(--accent2);cursor:pointer;transition:all .2s;white-space:nowrap;
+}
+.file-label:hover{background:var(--hover);border-color:var(--accent2)}
+input[type="file"]{display:none}
+/* FILE TAGS AREA - di atas toolbar */
+.file-tags-area{
+  display:none;flex-wrap:wrap;gap:6px;
+  padding:7px 10px;margin-bottom:8px;
+  background:rgba(250,204,21,.04);border:1px solid rgba(250,204,21,.15);
+  border-radius:8px;
+}
+.file-tags-area.has-files{display:flex}
+.file-name-badge{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;
+  background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.25);
+  border-radius:6px;font-size:.72rem;color:var(--accent2);
+  font-family:'Space Mono',monospace;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* SEARCH */
+.search-wrap{flex:1;min-width:180px;position:relative}
+.search-wrap::before{content:'🔍';position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;pointer-events:none}
+.search-wrap input{
+  width:100%;padding:8px 34px 8px 32px;background:var(--surface);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-family:'Sora',sans-serif;font-size:.8rem;outline:none;transition:border-color .2s;
+}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-clear{
+  position:absolute;right:9px;top:50%;transform:translateY(-50%);background:rgba(100,116,139,.3);
+  border:none;border-radius:50%;width:18px;height:18px;display:none;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--muted);font-size:11px;transition:all .15s;
+}
+.search-clear:hover{background:rgba(248,113,113,.3);color:var(--red)}
+.search-clear.visible{display:flex}
+
+/* PARSE INFO */
+.parse-info{
+  display:none;margin-bottom:12px;padding:9px 13px;
+  background:rgba(0,212,255,.04);border:1px solid rgba(0,212,255,.15);
+  border-radius:8px;font-size:.75rem;color:var(--muted);font-family:'Space Mono',monospace;line-height:1.7;
+}
+.parse-info.show{display:block}
+.parse-info b{color:var(--accent)}
+.pi-warn{color:var(--orange)}
+.pi-ok{color:var(--green)}
+
+/* SHEET SELECTOR */
+.sheet-selector{
+  display:none;padding:10px 14px;background:rgba(250,204,21,.04);
+  border:1px solid rgba(250,204,21,.2);border-radius:10px;margin-bottom:12px;
+}
+.sheet-selector.show{display:block}
+.sheet-selector h4{font-size:.7rem;color:var(--accent2);font-family:'Space Mono',monospace;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.sheet-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.sheet-tab{
+  padding:5px 12px;border-radius:6px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text);font-family:'Sora',sans-serif;
+  font-size:.78rem;font-weight:600;cursor:pointer;transition:all .2s;
+}
+.sheet-tab:hover{border-color:var(--accent2);color:var(--accent2)}
+.sheet-tab.active{background:rgba(250,204,21,.12);border-color:var(--accent2);color:var(--accent2)}
+.sheet-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+
+/* DYNAMIC FILTER BAR */
+.dyn-filter-bar{
+  display:none;padding:10px 14px;background:rgba(0,212,255,.04);
+  border:1px solid rgba(0,212,255,.2);border-radius:10px;margin-bottom:12px;
+}
+.dyn-filter-bar.show{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.dyn-filter-item{display:flex;flex-direction:column;gap:4px}
+.dyn-filter-label{font-size:.68rem;color:var(--muted);font-family:'Space Mono',monospace;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dyn-filter-item input,.dyn-filter-item select{
+  padding:6px 9px;background:var(--bg);border:1px solid var(--border);
+  border-radius:7px;color:var(--text);font-family:'Sora',sans-serif;font-size:.77rem;outline:none;
+}
+.dyn-filter-item input:focus,.dyn-filter-item select:focus{border-color:var(--accent)}
+.dyn-filter-item input.active,.dyn-filter-item select.active{border-color:var(--accent2);color:var(--accent2)}
+.filter-range{display:flex;gap:4px;align-items:center}
+.filter-range input{flex:1;min-width:0}
+.filter-range span{color:var(--muted);font-size:.7rem}
+.filter-active-badge{
+  display:none;padding:2px 7px;background:rgba(250,204,21,.12);
+  border:1px solid rgba(250,204,21,.3);border-radius:20px;
+  font-size:.68rem;color:var(--accent2);font-family:'Space Mono',monospace;
+}
+.filter-active-badge.show{display:inline-block}
+
+/* COL VIS PANEL */
+.col-vis-wrap{position:relative}
+.col-vis-panel{
+  position:absolute;top:calc(100% + 8px);left:0;background:var(--surface);
+  border:1px solid var(--border);border-radius:10px;padding:12px 14px;z-index:200;
+  min-width:190px;max-height:320px;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,.4);display:none;
+}
+.col-vis-panel.open{display:block}
+.col-vis-panel h4{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-family:'Space Mono',monospace;margin-bottom:8px}
+.col-vis-item{display:flex;align-items:center;gap:7px;padding:4px 0;cursor:pointer;font-size:.8rem}
+.col-vis-item input[type=checkbox]{accent-color:var(--accent);cursor:pointer}
+
+/* STATS */
+.stats-bar{display:flex;gap:14px;margin-bottom:10px;font-size:.76rem;color:var(--muted);flex-wrap:wrap;align-items:center}
+.stats-bar span b{color:var(--accent)}
+.stats-badge{padding:2px 8px;background:rgba(0,212,255,.08);border:1px solid rgba(0,212,255,.2);border-radius:20px;font-size:.7rem;font-family:'Space Mono',monospace;color:var(--accent)}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border);position:relative}
+.virtual-scroll-container{height:520px;overflow-y:auto;position:relative}
+table{width:100%;border-collapse:collapse;min-width:400px;font-size:.83rem}
+thead th{
+  background:#0a1525;color:var(--accent);text-transform:uppercase;letter-spacing:1.5px;
+  font-family:'Space Mono',monospace;font-size:.68rem;padding:11px 9px;
+  border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;
+  user-select:none;position:sticky;top:0;z-index:10;transition:background .15s;
+}
+thead th:hover{background:#0d1f36}
+thead th.sort-asc::after{content:' ↑';color:var(--accent2);font-size:.72rem}
+thead th.sort-desc::after{content:' ↓';color:var(--accent2);font-size:.72rem}
+thead th.no-sort{cursor:default}
+thead th.no-sort:hover{background:#0a1525}
+tbody td{padding:8px 9px;border-bottom:1px solid rgba(30,58,95,.5);color:var(--text)}
+tbody tr.data-row:nth-child(even) td{background:var(--row-even)}
+tbody tr.data-row:nth-child(odd)  td{background:var(--row-odd)}
+tbody tr.data-row:hover td{background:var(--hover);transition:background .15s}
+tbody tr.data-row{opacity:0;transform:translateY(6px);animation:rowIn .25s forwards}
+@keyframes rowIn{to{opacity:1;transform:translateY(0)}}
+tr.group-row td{
+  background:linear-gradient(90deg,rgba(250,204,21,.08),transparent);
+  color:var(--accent2);font-weight:700;font-family:'Space Mono',monospace;
+  font-size:.76rem;letter-spacing:.5px;padding:7px 9px;
+  border-top:1px solid rgba(250,204,21,.2);border-bottom:1px solid rgba(250,204,21,.15);
+}
+tr.merged-group-row td{
+  background:linear-gradient(90deg,rgba(0,212,255,.10),rgba(34,211,160,.06),transparent);
+  color:var(--accent);font-weight:700;font-family:'Space Mono',monospace;font-size:.78rem;
+  letter-spacing:.8px;padding:9px 9px;border-top:2px solid rgba(0,212,255,.35);
+  border-bottom:1px solid rgba(0,212,255,.2);cursor:pointer;user-select:none;
+}
+tr.merged-group-row td::before{content:'▸ ';font-size:.85rem}
+tr.merged-group-row.collapsed td::before{content:'▾ '}
+tr.merged-group-row td .merged-count{margin-left:8px;font-size:.68rem;color:var(--muted);font-weight:400}
+.highlight{background:var(--accent2);color:#000;font-weight:700;padding:1px 3px;border-radius:3px}
+td.col-num{font-family:'Space Mono',monospace;font-size:.75rem;color:var(--muted)}
+td.col-date{color:var(--green);font-family:'Space Mono',monospace;font-size:.78rem}
+td.col-currency{color:var(--accent2);font-family:'Space Mono',monospace;font-size:.78rem;text-align:right}
+td.col-percent{color:var(--purple);font-family:'Space Mono',monospace;font-size:.78rem;text-align:right}
+td.col-bool-true{color:var(--green)}
+td.col-bool-false{color:var(--red)}
+
+/* INLINE EDIT */
+td.editing{padding:2px!important}
+.cell-edit-input{
+  width:100%;padding:6px 8px;background:var(--edit-bg);border:2px solid var(--accent);
+  border-radius:5px;color:var(--text);font-family:'Sora',sans-serif;font-size:.82rem;outline:none;
+}
+.cell-edit-hint{font-size:.62rem;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px;padding-left:2px}
+
+/* EMPTY */
+.empty-state{text-align:center;padding:50px 20px}
+.empty-state .es-icon{font-size:2.8rem;margin-bottom:14px}
+.empty-state h3{font-size:.95rem;font-weight:700;color:var(--text);margin-bottom:7px}
+.empty-state p{font-size:.8rem;color:var(--muted);line-height:1.6}
+.no-data{text-align:center;padding:36px;color:var(--muted);font-size:.83rem}
+
+/* PAGINATION */
+.pagination{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.8rem;flex-wrap:wrap}
+.page-info{color:var(--muted);font-size:.75rem;font-family:'Space Mono',monospace}
+.page-info b{color:var(--accent)}
+.btn-page{
+  width:32px;height:32px;display:grid;place-items:center;background:var(--surface);
+  border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:.82rem;
+  color:var(--text);transition:all .15s;padding:0;
+}
+.btn-page:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.btn-page:disabled{opacity:.35;cursor:not-allowed}
+.page-size-select{
+  padding:5px 9px;background:var(--surface);border:1px solid var(--border);
+  border-radius:7px;color:var(--text);font-family:'Sora',sans-serif;font-size:.76rem;outline:none;cursor:pointer;
+}
+
+/* FORM */
+.form-section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-top:18px}
+.form-section h3{font-size:.88rem;font-weight:700;color:var(--accent2);letter-spacing:.5px;margin-bottom:12px;display:flex;align-items:center;gap:7px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-bottom:11px;align-items:end}
+.form-field{display:flex;flex-direction:column;gap:3px}
+.form-label{font-size:.7rem;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.form-label .type-badge{display:block;font-size:.6rem;color:var(--muted);opacity:.7;font-family:'Space Mono',monospace}
+.form-grid input,.form-grid select,.form-grid textarea{
+  padding:8px 10px;background:var(--bg);border:1px solid var(--border);
+  border-radius:7px;color:var(--text);font-family:'Sora',sans-serif;
+  font-size:.8rem;outline:none;transition:border-color .2s;
+}
+.form-grid input:focus,.form-grid select:focus{border-color:var(--accent)}
+.form-grid input::placeholder{color:var(--muted)}
+.form-hint{padding:14px;color:var(--muted);font-size:.8rem;text-align:center;border:1px dashed var(--border);border-radius:8px;margin-bottom:11px}
+.form-target-label{font-size:.7rem;color:var(--muted);font-family:'Space Mono',monospace;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.form-target-btns{display:flex;gap:7px;flex-wrap:wrap}
+.form-target-btn{
+  padding:6px 12px;border-radius:8px;border:2px solid var(--border);background:var(--surface);
+  color:var(--text);font-family:'Sora',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .2s;
+}
+.form-target-btn:hover{border-color:var(--accent);color:var(--accent)}
+.form-target-btn.active{background:rgba(0,212,255,.12);border-color:var(--accent);color:var(--accent)}
+
+/* EXPORT */
+.export-wrap{display:flex;align-items:center;gap:6px}
+.export-name-input{
+  padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  color:var(--text);font-family:'Sora',sans-serif;font-size:.8rem;outline:none;width:160px;
+}
+.export-name-input:focus{border-color:var(--accent)}
+.export-name-input::placeholder{color:var(--muted)}
+
+/* MODAL */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;z-index:1000;
+  opacity:0;pointer-events:none;transition:opacity .2s;
+}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal-box{
+  background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:26px 28px;max-width:440px;width:90%;transform:scale(.95) translateY(10px);
+  transition:transform .2s;box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+.modal-overlay.show .modal-box{transform:scale(1) translateY(0)}
+.modal-icon{font-size:1.8rem;margin-bottom:10px;display:block}
+.modal-box h2{font-size:1.05rem;font-weight:700;color:var(--text);margin-bottom:7px}
+.modal-box p{font-size:.81rem;color:var(--muted);line-height:1.6;margin-bottom:18px}
+.modal-box p b{color:var(--red)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end}
+.btn-modal-cancel{
+  background:transparent;color:var(--muted);border:1px solid var(--border);padding:7px 16px;
+  border-radius:8px;font-family:'Sora',sans-serif;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s;
+}
+.btn-modal-cancel:hover{border-color:var(--muted);color:var(--text)}
+.btn-modal-confirm{
+  padding:7px 16px;border-radius:8px;font-family:'Sora',sans-serif;font-size:.8rem;font-weight:600;cursor:pointer;border:none;transition:all .2s;
+}
+.btn-modal-confirm.danger{background:var(--red);color:#fff}
+.btn-modal-confirm.warning{background:var(--orange);color:#fff}
+.btn-modal-confirm:hover{filter:brightness(1.1);transform:translateY(-1px)}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:22px;right:22px;background:var(--green);color:#000;font-weight:600;
+  font-size:.8rem;padding:9px 16px;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.3);
+  opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;z-index:999;
+  display:flex;align-items:center;gap:7px;
+}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.error{background:var(--red);color:#fff}
+.toast.warn{background:var(--orange);color:#fff}
+.toast-undo{background:none;border:none;color:inherit;font-weight:700;cursor:pointer;text-decoration:underline;font-family:'Sora',sans-serif;font-size:.8rem;padding:0;pointer-events:all}
+
+/* SORT BAR */
+.sort-bar{display:flex;gap:7px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.sort-label{font-size:.7rem;color:var(--muted);font-family:'Space Mono',monospace;text-transform:uppercase;letter-spacing:1px}
+.sort-indicator{font-size:.73rem;color:var(--muted);font-family:'Space Mono',monospace}
+.sort-indicator b{color:var(--accent2)}
+
+/* TYPE CHIP */
+.type-chip{
+  display:inline-block;padding:1px 5px;border-radius:4px;font-size:.58rem;
+  font-family:'Space Mono',monospace;margin-left:3px;vertical-align:middle;font-weight:700;
+}
+.type-text{background:rgba(100,116,139,.15);color:var(--muted)}
+.type-number{background:rgba(0,212,255,.1);color:var(--accent)}
+.type-currency{background:rgba(250,204,21,.1);color:var(--accent2)}
+.type-percent{background:rgba(167,139,250,.1);color:var(--purple)}
+.type-date{background:rgba(34,211,160,.1);color:var(--green)}
+.type-time{background:rgba(34,211,160,.07);color:var(--green)}
+.type-bool{background:rgba(248,113,113,.1);color:var(--red)}
+.type-datetime{background:rgba(0,212,255,.07);color:var(--accent)}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-icon">⚡</div>
+  <div>
+    <h1 id="pageTitle">Universal Excel Engine</h1>
+    <p id="pageSubtitle">Import file Excel — schema, form, dan filter menyesuaikan otomatis</p>
+  </div>
+</div>
+
+<!-- FILE TAGS AREA - nama file ditampilkan di sini -->
+<div class="file-tags-area" id="fileTagsArea"></div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <div class="toolbar-group">
+    <span class="toolbar-label">File</span>
+    <label class="file-label" for="fileInput">📂 Pilih File
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+    </label>
+    <button class="btn btn-primary"   onclick="importExcel('replace')">⚡ Ganti Data</button>
+    <button class="btn btn-success"   onclick="importExcel('append')">➕ Tambah / Merge</button>
+    <div class="export-wrap">
+      <input type="text" id="exportNameInput" class="export-name-input" placeholder="Nama file ekspor...">
+      <button class="btn btn-secondary" onclick="exportExcel()">⬇ Export</button>
+    </div>
+  </div>
+  <div class="toolbar-divider"></div>
+  <div class="toolbar-group">
+    <div class="col-vis-wrap">
+      <button class="btn btn-secondary" id="btnColVis" onclick="toggleColVis()">👁 Kolom</button>
+      <div class="col-vis-panel" id="colVisPanel"></div>
+    </div>
+    <button class="btn btn-secondary" id="btnToggleFilter" onclick="toggleDynFilter()">🎛 Filter
+      <span class="filter-active-badge" id="filterActiveBadge"></span>
+    </button>
+    <button class="btn btn-secondary" onclick="resetAll()">↺ Reset</button>
+    <button class="btn btn-danger-sm" onclick="confirmClearAll()">🗑 Hapus Semua</button>
+  </div>
+  <div class="toolbar-divider"></div>
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="Cari data, grup, tanggal...">
+    <button class="search-clear" id="searchClearBtn" onclick="clearSearch()">✕</button>
+  </div>
+</div>
+
+<!-- PARSE INFO -->
+<div class="parse-info" id="parseInfo"></div>
+
+<!-- SHEET SELECTOR -->
+<div class="sheet-selector" id="sheetSelector">
+  <h4>📋 Pilih Sheet</h4>
+  <div class="sheet-tabs" id="sheetTabs"></div>
+  <div class="sheet-actions">
+    <button class="btn btn-secondary" style="padding:5px 11px;font-size:.76rem" onclick="importAllSheets()">📥 Import Semua Sheet</button>
+    <button class="btn btn-primary"   style="padding:5px 11px;font-size:.76rem" onclick="importSelectedSheet()">✔ Import Sheet Ini</button>
+  </div>
+</div>
+
+<!-- DYNAMIC FILTER BAR -->
+<div class="dyn-filter-bar" id="dynFilterBar"></div>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <span>Total: <b id="statTotal">0</b></span>
+  <span id="statGroupWrap" style="display:none">Grup: <b id="statGrup">0</b></span>
+  <span id="statSearch" style="display:none">Hasil: <b id="statResult">0</b></span>
+  <span id="statSort" style="display:none">Urut: <b id="statSortCol">—</b></span>
+  <span id="statPage" style="display:none" class="stats-badge">Hal <b id="statPageNum">1</b>/<b id="statPageTotal">1</b></span>
+  <span id="statFilter" style="display:none">Filter: <b id="statFilterCount" style="color:var(--accent2)">0</b></span>
+  <span id="statCols"   style="display:none">Kolom: <b id="statColsCount" style="color:var(--purple)">0</b></span>
+</div>
+
+<!-- TABLE -->
+<div class="table-wrap">
+  <div class="virtual-scroll-container" id="vsContainer">
+    <table id="mainTable">
+      <thead><tr id="tableHead"></tr></thead>
+      <tbody id="tableBody">
+        <tr><td><div class="empty-state">
+          <div class="es-icon">⚡</div>
+          <h3>Belum ada data</h3>
+          <p>Import file Excel untuk memulai.<br>Schema, form, dan filter otomatis terdeteksi.</p>
+        </div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PAGINATION -->
+<div class="pagination" id="paginationBar" style="display:none">
+  <button class="btn-page" id="btnFirst"  onclick="goPage(1)">«</button>
+  <button class="btn-page" id="btnPrev"   onclick="goPage(curPage-1)">‹</button>
+  <span class="page-info">Hal <b id="pgNum">1</b> dari <b id="pgTotal">1</b></span>
+  <button class="btn-page" id="btnNext"   onclick="goPage(curPage+1)">›</button>
+  <button class="btn-page" id="btnLast"   onclick="goPage(totalPages())">»</button>
+  <select class="page-size-select" id="pageSizeSelect" onchange="onPageSizeChange()">
+    <option value="25">25 baris</option>
+    <option value="50" selected>50 baris</option>
+    <option value="100">100 baris</option>
+    <option value="500">500 baris</option>
+    <option value="0">Semua</option>
+  </select>
+  <span class="page-info" id="pgRowInfo"></span>
+</div>
+
+<!-- FORM -->
+<div class="form-section">
+  <h3>➕ Tambah Data Manual</h3>
+  <div id="formTargetWrap" style="display:none;margin-bottom:12px">
+    <div class="form-target-label">Masukkan ke sumber:</div>
+    <div id="formTargetBtns" class="form-target-btns"></div>
+  </div>
+  <div id="formGrid" class="form-grid"></div>
+  <div id="formHint" class="form-hint">Import Excel dulu agar form menyesuaikan kolom data Anda.</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="btn btn-primary" onclick="addRow()">➕ Tambah Baris</button>
+    <span id="formTargetInfo" style="font-size:.72rem;color:var(--muted);font-family:'Space Mono',monospace"></span>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <span class="modal-icon" id="modalIcon">⚠️</span>
+    <h2 id="modalTitle">Konfirmasi</h2>
+    <p id="modalDesc"></p>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" onclick="closeModal()">Batal</button>
+      <button class="btn-modal-confirm danger" id="modalConfirmBtn">Ya, Lanjutkan</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+//  excelParser.js — universal Excel parsing & schema detection
+// ════════════════════════════════════════════════════════════════
+const ExcelParser = (() => {
+
+  // ── schemaDetector ──
+  const TypeDetector = {
+    FUZZY_MAP: {
+      'nama lengkap':['nama','name','full name','fullname','nm'],
+      'tanggal':['tgl','date','tanggal','tgl.','tanggal/waktu'],
+      'nomor':['no','no.','num','number','nomer'],
+      'keterangan':['ket','ket.','catatan','note','notes','desc','keterangan'],
+      'jumlah':['jml','jml.','qty','quantity','total'],
+      'harga':['price','harga','hrg','cost','biaya','nilai'],
+      'status':['sts','state','kondisi'],
+      'nama kapal (tb)':['nama kapal','kapal tb','tb','nama tb','kapal (tb)','nama kapal tb'],
+      'nama tongkang (bg)':['nama tongkang','tongkang','bg','nama bg','tongkang (bg)','nama tongkang bg'],
+      'agent (pt)':['agent','agen','pt','agent pt','agen pt','agent (pt)'],
+      'jam pergerakan - ikat':['ikat','jam ikat','ikat (jam)','pergerakan - ikat'],
+      'jam pergerakan - lepas':['lepas','jam lepas','lepas (jam)','pergerakan - lepas'],
+      'no invoice':['invoice','no. invoice','nomor invoice','inv','no inv'],
+    },
+
+    detectType(values) {
+      const nonEmpty = values.filter(v => v !== null && v !== undefined && v !== '')
+      if (nonEmpty.length === 0) return 'text'
+
+      let numCount=0, dateCount=0, timeCount=0, currencyCount=0,
+          percentCount=0, boolCount=0, dtCount=0
+      const sample = nonEmpty.slice(0, Math.min(nonEmpty.length, 200))
+
+      for (const v of sample) {
+        const s = String(v).trim()
+        if (v instanceof Date) {
+          const h = v.getHours(), mn = v.getMinutes(), sec = v.getSeconds()
+          const yr = v.getFullYear()
+          if (yr <= 1900 && h===0 && mn===0) { timeCount++; continue }
+          if (h!==0 || mn!==0 || sec!==0) { dtCount++; continue }
+          dateCount++; continue
+        }
+        if (/^(ya|tidak|true|false|yes|no|1|0|✓|✗|v|x)$/i.test(s)) { boolCount++; continue }
+        const noComma = s.replace(/[,\.]/g,'')
+        if (/^-?[\d]+$/.test(noComma) || /^-?[\d]{1,3}(\.[\d]{3})*(,[\d]+)?$/.test(s) || /^-?[\d]+(,[\d]{3})*(\.\d+)?$/.test(s)) { numCount++; continue }
+        if (/^[Rp$€£¥]/.test(s) || /\bRp\b/i.test(s)) { currencyCount++; continue }
+        if (s.endsWith('%') && !isNaN(parseFloat(s))) { percentCount++; continue }
+        if (/^\d{1,2}[\/\-\.]\d{1,2}([\/\-\.]\d{2,4})?$/.test(s)) { dateCount++; continue }
+        if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) { timeCount++; continue }
+        if (/^\d{1,4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,4}\s+\d{1,2}:\d{2}/.test(s)) { dtCount++; continue }
+      }
+
+      const total = sample.length
+      const threshold = .35
+      if (boolCount/total > .6) return 'boolean'
+      if (percentCount/total > threshold) return 'percentage'
+      if (currencyCount/total > threshold) return 'currency'
+      if (dtCount/total > threshold) return 'datetime'
+      if (dateCount/total > threshold) return 'date'
+      if (timeCount/total > threshold) return 'time'
+      if (numCount/total > threshold) return 'number'
+      return 'text'
+    },
+
+    fuzzyMatchHeader(raw) {
+      if (!raw) return raw
+      const lower = raw.toLowerCase().trim()
+      for (const [canonical, aliases] of Object.entries(this.FUZZY_MAP)) {
+        if (lower === canonical || aliases.includes(lower)) return canonical
+      }
+      return raw
+    }
+  }
+
+  function cellStr(v) {
+    if (v === null || v === undefined || v === '') return ''
+    if (v instanceof Date) return formatDateLabel(v)
+    return String(v).trim()
+  }
+
+  function realColCount(rows) {
+    let max = 0
+    rows.forEach(r => {
+      let last = 0
+      for (let i = (r||[]).length-1; i >= 0; i--) {
+        if (cellStr(r[i])) { last = i+1; break }
+      }
+      if (last > max) max = last
+    })
+    return max
+  }
+
+  function isValidHeader(row) {
+    const texts = row.map(cellStr).filter(Boolean)
+    if (texts.length < 2) return false
+    const nonNum = texts.filter(t => isNaN(Number(t.replace(/[,\.]/g,'')))).length
+    return nonNum >= 2
+  }
+
+  function isGroupValue(s) {
+    const RX_DAY   = /^(MINGGU|SENIN|SELASA|RABU|KAMIS|JUMAT|SABTU)\b/i
+    const RX_MONTH = /\b(JANUARI|FEBRUARI|MARET|APRIL|MEI|JUNI|JULI|AGUSTUS|SEPTEMBER|OKTOBER|NOVEMBER|DESEMBER)\b/i
+    const RX_DATE  = /^\d{1,4}[\/\-\.]\d{1,2}([\/\-\.]\d{2,4})?$/
+    return !!s && (RX_DAY.test(s) || RX_MONTH.test(s) || RX_DATE.test(s))
+  }
+
+  // Detect if a row is a sub-header (all cells short non-numeric text)
+  function isSubHeader(row) {
+    const texts = row.map(cellStr).filter(Boolean)
+    if (texts.length < 2) return false
+    return texts.every(t => t.length < 40 && isNaN(Number(t.replace(/[,.]/g,''))))
+  }
+
+  function parseSheet(rawRows, uid_counter) {
+    const rows = rawRows.filter(r => (r||[]).some(c => cellStr(c)))
+    const fullWidth = realColCount(rows)
+    const normRows = rows.map(r => {
+      const arr = (r||[]).slice(0, fullWidth)
+      while (arr.length < fullWidth) arr.push('')
+      return arr
+    })
+
+    // Auto-detect header row(s) — support 2-row merged headers
+    // e.g. Row2: "Tanggal | | Nama Kapal | | Jam Pergerakan | | Agent | Ket"
+    //      Row3: "       | No |           | TB | Ikat | Lepas | (PT) |    "
+    let headerIdx = -1, rawHeaders = [], subHeaderIdx = -1
+    for (let i = 0; i < Math.min(normRows.length, 20); i++) {
+      if (!isValidHeader(normRows[i])) continue
+      const next = normRows[i+1] || []
+      const isDup = normRows[i].every((c,j) => cellStr(c).toLowerCase() === cellStr(next[j]).toLowerCase())
+      if (isDup && i > 0) continue
+
+      // Detect 2-row header: parent row has gaps filled by sub-row
+      const nextFilled = next.map(cellStr).filter(Boolean)
+      const curFilled  = normRows[i].map(cellStr).filter(Boolean)
+      const hasGaps    = normRows[i].some((c,j) => !cellStr(c) && cellStr(next[j]))
+      const nextAllText = nextFilled.length >= 2 && nextFilled.every(t => isNaN(Number(t.replace(/[,.]/g,''))))
+
+      if (hasGaps && nextAllText && nextFilled.length >= curFilled.length) {
+        // 2-row merged header
+        headerIdx    = i
+        subHeaderIdx = i + 1
+        // Propagate parent label left→right to fill gaps (like Excel merged cells)
+        let lastParent = ''
+        const propagated = normRows[i].map(c => { const s = cellStr(c); if (s) lastParent = s; return lastParent })
+        rawHeaders = propagated.map((parent, ci) => {
+          const sub = cellStr(next[ci])
+          // If sub equals parent (or parent only) → use parent alone
+          if (!sub || sub.toLowerCase() === parent.toLowerCase()) return parent
+          // If parent is shared across multiple cols (merged) → "Parent - Sub"
+          const siblings = propagated.filter(p => p === parent).length
+          if (siblings > 1) return `${parent} - ${sub}`
+          return sub || parent
+        })
+      } else {
+        headerIdx  = i
+        rawHeaders = normRows[i].map(cellStr)
+      }
+      break
+    }
+
+    const dataStart = subHeaderIdx >= 0 ? subHeaderIdx + 1 : (headerIdx >= 0 ? headerIdx + 1 : 0)
+    if (headerIdx === -1) {
+      rawHeaders = Array.from({length:fullWidth},(_,i) => `Kolom ${i+1}`)
+    }
+
+    const dataSlice = normRows.slice(dataStart)
+
+    // Trim empty cols
+    const trimmedColIdxs = []
+    for (let ci = 0; ci < rawHeaders.length; ci++) {
+      const hdr  = rawHeaders[ci]
+      const vals = dataSlice.map(r => cellStr(r[ci])).filter(Boolean)
+      if (hdr || vals.length > 0) trimmedColIdxs.push(ci)
+    }
+
+    // Apply fuzzy header matching
+    const rawColNames = trimmedColIdxs.map(ci => TypeDetector.fuzzyMatchHeader(rawHeaders[ci] || `Kolom ${ci+1}`))
+
+    // Detect group column — search ALL columns, not just first 3
+    let groupColIdx = -1
+    for (let ci = 0; ci < trimmedColIdxs.length; ci++) {
+      const vals    = dataSlice.map(r => cellStr(r[trimmedColIdxs[ci]])).filter(Boolean)
+      const grpHits = vals.filter(isGroupValue).length
+      const dateObj = dataSlice.filter(r => r[trimmedColIdxs[ci]] instanceof Date).length
+      const uniq    = new Set(vals).size
+      const ratio   = grpHits / (vals.length || 1)
+      const dateRatio = dateObj / (dataSlice.length || 1)
+      // Must have significant repetition (group values repeat across rows)
+      if (vals.length > 0 && uniq < vals.length * 0.8 && (ratio > 0.35 || dateRatio > 0.25)) {
+        groupColIdx = ci
+        break
+      }
+    }
+
+    const colIndices = trimmedColIdxs.filter((_,ci) => ci !== groupColIdx)
+    // Remove duplicate column names caused by merged-cell propagation (keep first occurrence)
+    const seenColNames = new Set()
+    const dedupedIndices = []
+    colIndices.forEach((ci) => {
+      const name = rawColNames[trimmedColIdxs.indexOf(ci)] || `Kolom ${ci+1}`
+      if (!seenColNames.has(name)) {
+        seenColNames.add(name)
+        dedupedIndices.push(ci)
+      }
+    })
+    const finalCols  = dedupedIndices.map((ci, i) => rawColNames[trimmedColIdxs.indexOf(ci)] || `Kolom ${i+1}`)
+
+    // Detect data types per column
+    const colTypes = finalCols.map((_, fi) => {
+      const vals = dataSlice.map(r => r[dedupedIndices[fi]])
+      return TypeDetector.detectType(vals)
+    })
+
+    // Build data array
+    const parsedData = []
+    let lastGroupLabel = null
+    let _uid = uid_counter
+
+    // Build a comprehensive set of header tokens for repeat-row detection
+    const rawHeaderTokens = new Set()
+    // Add ALL individual cell values from both header rows (raw, before fuzzy matching)
+    for (let hi = Math.max(0, headerIdx); hi <= Math.max(headerIdx, subHeaderIdx); hi++) {
+      if (hi < 0) continue
+      normRows[hi].forEach(c => {
+        const s = cellStr(c)
+        if (s) {
+          rawHeaderTokens.add(s.toLowerCase())
+          // Also add parenthesized variants like "(PT)" → "pt"
+          rawHeaderTokens.add(s.toLowerCase().replace(/[()]/g,'').trim())
+        }
+      })
+    }
+    // Also add the final merged column names
+    finalCols.forEach(c => { if (c) rawHeaderTokens.add(c.toLowerCase()) })
+    // Add common Indonesian header words that appear in repeated header rows
+    ;['no','no.','nomor','tanggal','tgl','nama','kapal','tb','bg','tongkang',
+      'jam','pergerakan','ikat','lepas','agent','agen','pt','keterangan','ket',
+      'invoice','no invoice','sheet','halaman'].forEach(t => rawHeaderTokens.add(t))
+
+    function isRepeatedHeaderRow(cellVals) {
+      const filled = cellVals.filter(Boolean)
+      if (filled.length === 0) return false
+      // All filled cells must be short text (not numbers/dates)
+      const allText = filled.every(v => isNaN(Number(v.replace(/[,.]/g,''))) && v.length < 50)
+      if (!allText) return false
+      // Majority must match known header tokens
+      const matchCount = filled.filter(v => {
+        const lo = v.toLowerCase().replace(/[()\.]/g,'').trim()
+        return rawHeaderTokens.has(v.toLowerCase()) || rawHeaderTokens.has(lo)
+      }).length
+      return matchCount / filled.length >= 0.55
+    }
+
+    dataSlice.forEach(row => {
+      const cellVals = dedupedIndices.map(ci => cellStr(row[ci]))
+      // Skip exact header repeats
+      const isRepeat = cellVals.every((c,i) => c.toLowerCase() === (finalCols[i]||'').toLowerCase())
+      if (isRepeat && cellVals.some(Boolean)) return
+      // Skip repeated header rows mid-data (print headers that Excel repeats per page)
+      if (isRepeatedHeaderRow(cellVals)) return
+      if (!cellVals.some(Boolean) && groupColIdx === -1) return
+
+      let groupLabel = null
+      if (groupColIdx !== -1) {
+        const rawGrp = row[trimmedColIdxs[groupColIdx]]
+        const sGrp   = cellStr(rawGrp)
+        if (rawGrp instanceof Date || isGroupValue(sGrp)) {
+          groupLabel = sGrp.toUpperCase()
+        } else if (sGrp) {
+          groupLabel = sGrp.toUpperCase()
+        } else {
+          groupLabel = lastGroupLabel
+        }
+      }
+
+      if (groupColIdx !== -1 && groupLabel && groupLabel !== lastGroupLabel) {
+        lastGroupLabel = groupLabel
+        parsedData.push({type:'group', label:groupLabel})
+      }
+
+      const cells = dedupedIndices.map((ci, fi) => {
+        const v = row[ci]
+        if (v instanceof Date) {
+          const yr = v.getFullYear()
+          const isTimeOnly = yr <= 1900
+          return isTimeOnly ? formatTime(v) : cellStr(v)
+        }
+        return cellStr(v)
+      })
+
+      if (!cells.some(Boolean)) return
+      parsedData.push({type:'row', cells, _uid:++_uid})
+    })
+
+    return {
+      cols:      finalCols,
+      colTypes,
+      data:      parsedData,
+      hasGroup:  groupColIdx !== -1,
+      _meta: {
+        headerRow:   subHeaderIdx >= 0 ? `${headerIdx+1}-${subHeaderIdx+1}` : (headerIdx >= 0 ? headerIdx+1 : '—'),
+        colsTrimmed: finalCols.length,
+        colsDropped: fullWidth - finalCols.length - (groupColIdx !== -1 ? 1 : 0) - (trimmedColIdxs.length - dedupedIndices.length),
+        hasGroupCol: groupColIdx !== -1
+      },
+      _lastUid: _uid
+    }
+  }
+
+  // ── dataNormalizer: union columns when merging ──
+  function mergeSchemas(existingCols, existingTypes, newCols, newTypes) {
+    const merged = [...existingCols]
+    const mergedTypes = [...existingTypes]
+    newCols.forEach((col, i) => {
+      const existIdx = merged.findIndex(c => fuzzyColMatch(c, col))
+      if (existIdx === -1) {
+        merged.push(col)
+        mergedTypes.push(newTypes[i] || 'text')
+      }
+    })
+    return {cols: merged, types: mergedTypes}
+  }
+
+  function fuzzyColMatch(a, b) {
+    const norm = s => s.toLowerCase().replace(/[\s\.\-_]/g,'')
+    return norm(a) === norm(b)
+  }
+
+  function normalizeRowToSchema(cells, rowCols, masterCols) {
+    return masterCols.map(mc => {
+      const idx = rowCols.findIndex(rc => fuzzyColMatch(rc, mc))
+      return idx >= 0 ? (cells[idx] || '') : ''
+    })
+  }
+
+  return {parseSheet, mergeSchemas, fuzzyColMatch, normalizeRowToSchema, TypeDetector}
+})()
+
+// ════════════════════════════════════════════════════════════════
+//  filterEngine.js — dynamic filter system
+// ════════════════════════════════════════════════════════════════
+const FilterEngine = (() => {
+  let filters = {}
+
+  function setFilter(colKey, value) {
+    if (value === null || value === '') {
+      delete filters[colKey]; return
+    }
+    if (typeof value === 'object') {
+      const isEmpty =
+        (value.type === 'range'     && value.min === null && value.max === null) ||
+        (value.type === 'daterange' && !value.from && !value.to) ||
+        (value.type === 'eq'        && (value.eq === null || value.eq === '')) ||
+        (value.type === 'text'      && !value.text)
+      if (isEmpty) { delete filters[colKey]; return }
+    }
+    filters[colKey] = value
+  }
+
+  function clearAll() { filters = {} }
+  function getAll()   { return {...filters} }
+  function count()    { return Object.keys(filters).length }
+
+  // Build filter UI per column type
+  function buildUI(container, columns, colTypes, data) {
+    container.innerHTML = ''
+    if (columns.length === 0) return
+
+    columns.forEach((col, ci) => {
+      const type  = colTypes[ci] || 'text'
+      const vals  = data.filter(e => e.type==='row').map(r => r.cells[ci] || '').filter(Boolean)
+      if (vals.length === 0) return
+
+      const item  = document.createElement('div')
+      item.className = 'dyn-filter-item'
+      const lbl = document.createElement('label')
+      lbl.className = 'dyn-filter-label'
+      lbl.textContent = col
+
+      let input
+      const uniqueVals = [...new Set(vals)]
+
+      if (type === 'boolean' || (uniqueVals.length <= 12 && type === 'text')) {
+        // Dropdown
+        input = document.createElement('select')
+        input.innerHTML = `<option value="">— Semua —</option>`
+        const sorted = uniqueVals.sort((a,b) => {
+          const na = parseFloat(a), nb = parseFloat(b)
+          if (!isNaN(na) && !isNaN(nb)) return na - nb
+          return a.localeCompare(b,'id')
+        })
+        sorted.forEach(v => {
+          const opt = document.createElement('option')
+          opt.value = v; opt.textContent = v.length > 40 ? v.slice(0,38)+'…' : v
+          if (filters[ci]?.eq === v) opt.selected = true
+          input.appendChild(opt)
+        })
+        input.addEventListener('change', () => {
+          if (input.value) {
+            setFilter(ci, {type:'eq', eq:input.value})
+            input.classList.add('active')
+          } else {
+            setFilter(ci, null)
+            input.classList.remove('active')
+          }
+          _onChange()
+        })
+        if (filters[ci]) input.classList.add('active')
+        item.appendChild(lbl); item.appendChild(input)
+
+      } else if (type === 'number' || type === 'currency' || type === 'percentage') {
+        // Range
+        const wrap = document.createElement('div')
+        wrap.className = 'filter-range'
+        const minIn = document.createElement('input')
+        const maxIn = document.createElement('input')
+        minIn.type = maxIn.type = 'number'
+        minIn.placeholder = 'Min'; maxIn.placeholder = 'Max'
+        minIn.step = maxIn.step = 'any'
+        const sep = document.createElement('span'); sep.textContent = '–'
+        if (filters[ci]) { minIn.value = filters[ci].min ?? ''; maxIn.value = filters[ci].max ?? '' }
+        const onChange = () => {
+          const min = minIn.value !== '' ? parseFloat(minIn.value) : null
+          const max = maxIn.value !== '' ? parseFloat(maxIn.value) : null
+          if (min !== null || max !== null) {
+            setFilter(ci, {type:'range', min, max})
+            minIn.classList.add('active'); maxIn.classList.add('active')
+          } else {
+            setFilter(ci, null)
+            minIn.classList.remove('active'); maxIn.classList.remove('active')
+          }
+          _onChange()
+        }
+        minIn.addEventListener('input', onChange); maxIn.addEventListener('input', onChange)
+        wrap.appendChild(minIn); wrap.appendChild(sep); wrap.appendChild(maxIn)
+        item.appendChild(lbl); item.appendChild(wrap)
+
+      } else if (type === 'date' || type === 'datetime') {
+        // Date range
+        const wrap = document.createElement('div')
+        wrap.className = 'filter-range'
+        const fromIn = document.createElement('input')
+        const toIn   = document.createElement('input')
+        fromIn.type = toIn.type = 'date'
+        const sep = document.createElement('span'); sep.textContent = '–'
+        if (filters[ci]) { fromIn.value = filters[ci].from ?? ''; toIn.value = filters[ci].to ?? '' }
+        const onChange = () => {
+          if (fromIn.value || toIn.value) {
+            setFilter(ci, {type:'daterange', from:fromIn.value, to:toIn.value})
+            fromIn.classList.add('active'); toIn.classList.add('active')
+          } else {
+            setFilter(ci, null)
+            fromIn.classList.remove('active'); toIn.classList.remove('active')
+          }
+          _onChange()
+        }
+        fromIn.addEventListener('change', onChange); toIn.addEventListener('change', onChange)
+        wrap.appendChild(fromIn); wrap.appendChild(sep); wrap.appendChild(toIn)
+        item.appendChild(lbl); item.appendChild(wrap)
+
+      } else {
+        // Text search
+        input = document.createElement('input')
+        input.type = 'text'; input.placeholder = `Cari ${col}...`
+        if (filters[ci]) input.value = filters[ci].text ?? ''
+        input.addEventListener('input', () => {
+          if (input.value.trim()) {
+            setFilter(ci, {type:'text', text:input.value.trim()})
+            input.classList.add('active')
+          } else {
+            setFilter(ci, null)
+            input.classList.remove('active')
+          }
+          _onChange()
+        })
+        if (filters[ci]) input.classList.add('active')
+        item.appendChild(lbl); item.appendChild(input)
+      }
+
+      container.appendChild(item)
+    })
+  }
+
+  // Apply filters to a row
+  function matchRow(cells, columns, colTypes) {
+    for (const [ci, f] of Object.entries(filters)) {
+      const idx = parseInt(ci)
+      const val = (cells[idx] || '').toString()
+      if (!f) continue
+      if (f.type === 'eq') {
+        if (val.trim().toLowerCase() !== (f.eq || '').trim().toLowerCase()) return false
+      } else if (f.type === 'text') {
+        if (!val.toLowerCase().includes(f.text.toLowerCase())) return false
+      } else if (f.type === 'range') {
+        const num = parseFloat(val.replace(/[^0-9\.\-]/g,''))
+        if (isNaN(num)) return false
+        if (f.min !== null && num < f.min) return false
+        if (f.max !== null && num > f.max) return false
+      } else if (f.type === 'daterange') {
+        // Parse dates for comparison
+        const d = parseDateStr(val)
+        if (!d) return false
+        if (f.from && new Date(f.from) > d) return false
+        if (f.to   && new Date(f.to)   < d) return false
+      }
+    }
+    return true
+  }
+
+  function parseDateStr(s) {
+    if (!s) return null
+    // Try various formats
+    const m1 = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/)
+    if (m1) {
+      const [,d,mn,y] = m1
+      return new Date(+y < 100 ? 2000 + +y : +y, +mn-1, +d)
+    }
+    const d = new Date(s)
+    return isNaN(d) ? null : d
+  }
+
+  let _onChange = () => {}
+  function setOnChange(fn) { _onChange = fn }
+
+  return {setFilter, clearAll, getAll, count, buildUI, matchRow, setOnChange}
+})()
+
+// ════════════════════════════════════════════════════════════════
+//  exportEngine.js — export with structure preservation
+// ════════════════════════════════════════════════════════════════
+const ExportEngine = {
+  toXLSX(displayData, columns, colVisible, filename) {
+    if (!displayData.length) return false
+    const visIdx = colVisible.map((v,i) => v ? i : -1).filter(i => i >= 0)
+    const expCols = visIdx.length > 0 ? visIdx.map(i => columns[i]) : columns.slice()
+    const aoa = [expCols]
+    displayData.forEach(entry => {
+      if (entry.type === 'group') {
+        aoa.push([entry.label, ...Array(Math.max(expCols.length-1,0)).fill('')])
+      } else {
+        const row = visIdx.length > 0 ? visIdx.map(i => entry.cells[i]) : entry.cells.slice()
+        aoa.push(row)
+      }
+    })
+    const ws = XLSX.utils.aoa_to_sheet(aoa)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Data')
+    XLSX.writeFile(wb, filename + '.xlsx')
+    return true
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════════
+let data       = []
+let columns    = []
+let colTypes   = []
+let colVisible = []
+let hasGroup   = false
+let sortCol    = -1
+let sortDir    = 1
+let curPage    = 1
+let pageSize   = 50
+let searchKw   = ''
+let _uid       = 0
+let undoStack  = []
+let mergedGroups   = {}
+let collapsedMerged = new Set()
+let pendingData = [], pendingCols = [], pendingColTypes = [], pendingHasGroup = false, pendingSourceName = ''
+let importedSources = []
+let formTargetSource = null
+
+// Multi-sheet state
+let _pendingWB = null
+let _selectedSheetIdx = 0
+let hasMergedSources = false
+
+// ════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════
+;(function init() {
+  document.getElementById('searchInput').addEventListener('input', () => {
+    searchKw = document.getElementById('searchInput').value.trim().toLowerCase()
+    document.getElementById('searchClearBtn').classList.toggle('visible', searchKw.length > 0)
+    curPage = 1; renderTable()
+  })
+  document.getElementById('fileInput').addEventListener('change', onFileSelected)
+  document.getElementById('modalOverlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('modalOverlay')) closeModal()
+  })
+  document.addEventListener('click', e => {
+    const panel = document.getElementById('colVisPanel')
+    const btn   = document.getElementById('btnColVis')
+    if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open')
+  })
+  FilterEngine.setOnChange(() => { curPage = 1; renderTable(); updateFilterBadge() })
+})()
+
+// ════════════════════════════════════════════════════════════════
+//  FILE & SHEET HANDLING
+// ════════════════════════════════════════════════════════════════
+function onFileSelected() {
+  const file = document.getElementById('fileInput').files[0]
+  const tagsArea = document.getElementById('fileTagsArea')
+  if (file) {
+    // Buat badge baru dan tambahkan ke area tag
+    const badge = document.createElement('span')
+    badge.className = 'file-name-badge'
+    const shortName = file.name.length > 25 ? file.name.slice(0,22)+'…' : file.name
+    badge.title = file.name
+    badge.textContent = '📄 ' + shortName
+    tagsArea.appendChild(badge)
+    tagsArea.classList.add('has-files')
+    // Read workbook to show sheet selector
+    const reader = new FileReader()
+    reader.onload = e => {
+      try {
+        _pendingWB = XLSX.read(e.target.result, {type:'binary', cellDates:true})
+        showSheetSelector(_pendingWB)
+      } catch(err) { showToast('Gagal membaca file: '+err.message,'error') }
+    }
+    reader.readAsBinaryString(file)
+  }
+}
+
+function showSheetSelector(wb) {
+  const sel = document.getElementById('sheetSelector')
+  const tabs = document.getElementById('sheetTabs')
+  tabs.innerHTML = ''
+  if (wb.SheetNames.length === 1) {
+    // Single sheet — hide selector, auto-select
+    sel.classList.remove('show')
+    _selectedSheetIdx = 0
+    return
+  }
+  wb.SheetNames.forEach((name, i) => {
+    const btn = document.createElement('button')
+    btn.className = 'sheet-tab' + (i === 0 ? ' active' : '')
+    btn.textContent = name
+    btn.onclick = () => {
+      _selectedSheetIdx = i
+      tabs.querySelectorAll('.sheet-tab').forEach((t,ti) => t.classList.toggle('active', ti===i))
+    }
+    tabs.appendChild(btn)
+  })
+  sel.classList.add('show')
+  _selectedSheetIdx = 0
+}
+
+function hideSheetSelector() {
+  document.getElementById('sheetSelector').classList.remove('show')
+}
+
+function importSelectedSheet() {
+  if (!_pendingWB) return showToast('Pilih file Excel dulu!','error')
+  const name = _pendingWB.SheetNames[_selectedSheetIdx]
+  const ws   = _pendingWB.Sheets[name]
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
+  _doImportRows(rows, document.getElementById('fileInput').files[0]?.name || name, name, 'ask')
+}
+
+function importAllSheets() {
+  if (!_pendingWB) return showToast('Pilih file Excel dulu!','error')
+  const file = document.getElementById('fileInput').files[0]
+  const base = (file?.name || 'file').replace(/\.(xlsx?|xls)$/i,'')
+  _pendingWB.SheetNames.forEach((sheetName, i) => {
+    const ws   = _pendingWB.Sheets[sheetName]
+    const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
+    const title = `${base} [${sheetName}]`
+    _doImportRows(rows, title, sheetName, i === 0 ? 'replace_silent' : 'append')
+  })
+  hideSheetSelector()
+  showToast(`✅ ${_pendingWB.SheetNames.length} sheet diimport!`)
+}
+
+// ════════════════════════════════════════════════════════════════
+//  IMPORT ENGINE
+// ════════════════════════════════════════════════════════════════
+function importExcel(mode) {
+  if (!_pendingWB) {
+    const file = document.getElementById('fileInput').files[0]
+    if (!file) return showToast('Pilih file Excel dulu!','error')
+    // Trigger file read first
+    return showToast('Tunggu file selesai dibaca...','warn')
+  }
+  const name = _pendingWB.SheetNames[_selectedSheetIdx]
+  const ws   = _pendingWB.Sheets[name]
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
+  const file = document.getElementById('fileInput').files[0]
+  const title = (file?.name || name).replace(/\.(xlsx?|xls)$/i,'')
+  hideSheetSelector()
+  _doImportRows(rows, title, name, mode)
+}
+
+function _doImportRows(rows, title, sheetName, mode) {
+  try {
+    const result = ExcelParser.parseSheet(rows, _uid)
+    const rowCnt = result.data.filter(r => r.type==='row').length
+    if (rowCnt === 0) return showToast('Tidak ada baris data yang dapat dibaca.','error')
+
+    _uid = result._lastUid
+    showParseInfo(result._meta, rowCnt, title, result.colTypes)
+
+    document.getElementById('pageTitle').textContent = title
+    document.getElementById('exportNameInput').placeholder = title
+
+    if (mode === 'replace' || mode === 'replace_silent') {
+      if (data.filter(e => e.type==='row').length > 0 && mode !== 'replace_silent') {
+        pendingData = result.data; pendingCols = result.cols
+        pendingColTypes = result.colTypes; pendingHasGroup = result.hasGroup
+        pendingSourceName = title
+        showModal({
+          icon:'⚡', title:'Ganti Semua Data',
+          desc:`File <b style="color:var(--accent2)">${escapeHtml(title)}</b> — <b>${rowCnt} baris</b>.<br><b>${data.filter(e=>e.type==='row').length} baris</b> lama akan digantikan.`,
+          confirmLabel:'⚡ Ya, Ganti', confirmClass:'warning',
+          onConfirm: doReplace
+        })
+      } else {
+        importedSources = [{name:title, rowCount:rowCnt}]
+        mergedGroups = {}; hasMergedSources = false
+        applyImport(result.data, result.cols, result.colTypes, result.hasGroup)
+        if (mode !== 'replace_silent') showToast(`✅ ${rowCnt} baris dimuat dari "${sheetName}"`)
+      }
+    } else if (mode === 'append') {
+      _doSmartMerge(result.data, result.cols, result.colTypes, result.hasGroup, rowCnt, title)
+    } else if (mode === 'ask') {
+      if (data.filter(e=>e.type==='row').length === 0) {
+        importedSources = [{name:title, rowCount:rowCnt}]
+        mergedGroups = {}; hasMergedSources = false
+        applyImport(result.data, result.cols, result.colTypes, result.hasGroup)
+        showToast(`✅ ${rowCnt} baris dimuat dari "${sheetName}"`)
+      } else {
+        pendingData = result.data; pendingCols = result.cols
+        pendingColTypes = result.colTypes; pendingHasGroup = result.hasGroup
+        pendingSourceName = title
+        showModal({
+          icon:'📥', title:'Import Data',
+          desc:`<b>${rowCnt} baris</b> dari "<b style="color:var(--accent2)">${escapeHtml(title)}</b>".<br>Ganti semua atau gabung (merge) dengan data yang ada?`,
+          confirmLabel:'⚡ Ganti Data', confirmClass:'warning',
+          onConfirm: doReplace
+        })
+        // Extra button for merge
+        const actions = document.querySelector('.modal-actions')
+        const mergeBtn = document.createElement('button')
+        mergeBtn.className = 'btn-modal-confirm warning'
+        mergeBtn.style.background = 'var(--green)'; mergeBtn.style.color = '#000'
+        mergeBtn.textContent = '➕ Gabung Data'
+        mergeBtn.onclick = () => {
+          closeModal()
+          _doSmartMerge(pendingData, pendingCols, pendingColTypes, pendingHasGroup, rowCnt, pendingSourceName)
+        }
+        actions.insertBefore(mergeBtn, actions.lastChild)
+      }
+    }
+  } catch(err) {
+    console.error(err)
+    showToast('Error: '+err.message,'error')
+  }
+}
+
+// Smart merge with column union & normalization
+function _doSmartMerge(newData, newCols, newColTypes, newHasGroup, rowCnt, title) {
+  if (columns.length === 0) {
+    importedSources = [{name:title, rowCount:rowCnt}]
+    mergedGroups = {}; hasMergedSources = false
+    applyImport(newData, newCols, newColTypes, newHasGroup)
+    showToast(`✅ ${rowCnt} baris dimuat.`); return
+  }
+
+  // Union schemas
+  const {cols:mergedCols, types:mergedTypes} = ExcelParser.mergeSchemas(columns, colTypes, newCols, newColTypes)
+  const oldCols = [...columns]
+
+  // Normalize existing data to new schema
+  if (mergedCols.length > columns.length) {
+    data.forEach(e => {
+      if (e.type !== 'row') return
+      e.cells = ExcelParser.normalizeRowToSchema(e.cells, oldCols, mergedCols)
+    })
+  }
+
+  // Normalize new data
+  const normalizedNew = newData.map(e => {
+    if (e.type !== 'row') return e
+    return {...e, cells: ExcelParser.normalizeRowToSchema(e.cells, newCols, mergedCols)}
+  })
+
+  const prevSources = importedSources.map(s => s.name)
+  importedSources.push({name:title, rowCount:rowCnt})
+  hasMergedSources = true
+
+  // Wrap old data with source group if first merge
+  if (importedSources.length === 2) {
+    const oldLabel = `📁 ${prevSources[0]}`
+    data.unshift({type:'group', label:oldLabel})
+    if (!mergedGroups[oldLabel]) mergedGroups[oldLabel] = new Set()
+    mergedGroups[oldLabel].add(prevSources[0])
+  }
+
+  // Wrap new data with source group
+  const newLabel = `📁 ${title}`
+  const wrappedNew = [{type:'group', label:newLabel}, ...normalizedNew]
+  if (!mergedGroups[newLabel]) mergedGroups[newLabel] = new Set()
+  mergedGroups[newLabel].add(title)
+
+  data.push(...wrappedNew)
+  columns  = mergedCols
+  colTypes = mergedTypes
+  colVisible = columns.map(() => true)
+  hasGroup = true
+
+  renumberRows()
+  buildColVisPanel()
+  FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
+  renderTable(); buildForm(); updateSubtitle()
+  showToast(`✅ Merge berhasil! ${rowCnt} baris + ${mergedCols.length - oldCols.length} kolom baru.`)
+}
+
+function doReplace() {
+  importedSources = [{name:pendingSourceName, rowCount:pendingData.filter(r=>r.type==='row').length}]
+  mergedGroups = {}; hasMergedSources = false
+  applyImport(pendingData, pendingCols, pendingColTypes, pendingHasGroup)
+  showToast(`✅ Data diganti — ${data.filter(r=>r.type==='row').length} baris dimuat.`)
+  pendingData = []; pendingCols = []; pendingColTypes = []
+}
+
+function applyImport(pd, pc, pct, phg) {
+  data       = pd
+  columns    = pc
+  colTypes   = pct
+  hasGroup   = phg
+  colVisible = columns.map(() => true)
+  sortCol    = -1; sortDir = 1; curPage = 1
+  undoStack  = []
+  FilterEngine.clearAll()
+  formTargetSource = null
+  renumberRows()
+  buildColVisPanel()
+  FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
+  renderTable(); buildForm(); updateSubtitle()
+}
+
+// ════════════════════════════════════════════════════════════════
+//  COLUMN VISIBILITY
+// ════════════════════════════════════════════════════════════════
+function buildColVisPanel() {
+  const panel = document.getElementById('colVisPanel')
+  panel.innerHTML = '<h4>Tampilkan Kolom</h4>'
+  columns.forEach((col, i) => {
+    const item = document.createElement('label')
+    item.className = 'col-vis-item'
+    const cb = document.createElement('input')
+    cb.type = 'checkbox'; cb.checked = colVisible[i] !== false
+    cb.addEventListener('change', () => { colVisible[i] = cb.checked; renderTable() })
+    item.appendChild(cb)
+    item.appendChild(document.createTextNode(col))
+    panel.appendChild(item)
+  })
+}
+
+function toggleColVis() {
+  document.getElementById('colVisPanel').classList.toggle('open')
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DYNAMIC FILTER BAR
+// ════════════════════════════════════════════════════════════════
+function toggleDynFilter() {
+  const bar = document.getElementById('dynFilterBar')
+  const showing = bar.classList.toggle('show')
+  if (showing && columns.length > 0) {
+    FilterEngine.buildUI(bar, columns, colTypes, data)
+  }
+}
+
+function updateFilterBadge() {
+  const cnt = FilterEngine.count()
+  const badge = document.getElementById('filterActiveBadge')
+  if (cnt > 0) { badge.textContent = cnt; badge.classList.add('show') }
+  else badge.classList.remove('show')
+  document.getElementById('statFilter').style.display = cnt > 0 ? '' : 'none'
+  document.getElementById('statFilterCount').textContent = cnt
+}
+
+// ════════════════════════════════════════════════════════════════
+//  FILTER PIPELINE
+// ════════════════════════════════════════════════════════════════
+function getFilteredData() {
+  let workData = data.slice()
+  const hasFilters = FilterEngine.count() > 0
+
+  if (!searchKw && !hasFilters) return workData
+
+  const safeKey = searchKw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+  // Groups whose label matches search
+  const matchedGroups = new Set(
+    workData.filter(e => e.type==='group' && e.label.toLowerCase().includes(searchKw || '__NOMATCH__')).map(e => e.label)
+  )
+
+  const matchedUids = new Set()
+  workData.forEach(e => {
+    if (e.type !== 'row') return
+    const searchMatch = !searchKw || (e.cells||[]).some(c => (c||'').toLowerCase().includes(searchKw))
+    const filterMatch = !hasFilters || FilterEngine.matchRow(e.cells, columns, colTypes)
+    if (searchMatch && filterMatch) matchedUids.add(e._uid)
+  })
+
+  const out = []; let lastGroup = null
+  workData.forEach(e => {
+    if (e.type === 'group') { lastGroup = e }
+    else if (e.type === 'row') {
+      const inMatchedGroup = lastGroup && matchedGroups.has(lastGroup.label)
+      const rowMatches = matchedUids.has(e._uid)
+      if (inMatchedGroup || rowMatches) {
+        if (lastGroup && !out.some(x => x.type==='group' && x.label===lastGroup.label))
+          out.push(lastGroup)
+        out.push(e)
+      }
+    }
+  })
+  return out
+}
+
+// ════════════════════════════════════════════════════════════════
+//  SORT / DISPLAY
+// ════════════════════════════════════════════════════════════════
+function getDisplayData() {
+  let filtered = getFilteredData()
+  if (sortCol < 0) return filtered
+
+  const visIdx = getVisibleColIndices()
+  const realCol = visIdx[sortCol] !== undefined ? visIdx[sortCol] : sortCol
+
+  const sortFn = (a, b) => {
+    const va = (a.cells[realCol]||'').toString()
+    const vb = (b.cells[realCol]||'').toString()
+    // Date sort
+    const da = new Date(va), db = new Date(vb)
+    if (!isNaN(da) && !isNaN(db)) return (da-db) * sortDir
+    // Numeric sort
+    const na = parseFloat(va.replace(/[^0-9\.\-]/g,'')),
+          nb = parseFloat(vb.replace(/[^0-9\.\-]/g,''))
+    if (!isNaN(na) && !isNaN(nb)) return (na-nb) * sortDir
+    return va.localeCompare(vb,'id') * sortDir
+  }
+
+  if (!hasGroup) return filtered.filter(e=>e.type==='row').slice().sort(sortFn)
+
+  const out = []; let i = 0
+  while (i < filtered.length) {
+    if (filtered[i].type === 'group') {
+      out.push(filtered[i]); const grpRows = []; i++
+      while (i < filtered.length && filtered[i].type !== 'group') {
+        if (filtered[i].type === 'row') grpRows.push(filtered[i]); i++
+      }
+      out.push(...grpRows.slice().sort(sortFn))
+    } else { out.push(filtered[i]); i++ }
+  }
+  return out
+}
+
+function getPaginatedData() {
+  const all = getDisplayData()
+  if (pageSize === 0) return all
+  const rows  = all.filter(e => e.type==='row')
+  const start = (curPage-1)*pageSize, end = start+pageSize
+  const pageRows = rows.slice(start, end)
+  const pageUids = new Set(pageRows.map(r=>r._uid))
+  const out = []; let lastGroup = null
+  all.forEach(e => {
+    if (e.type==='group') { lastGroup = e }
+    else if (e.type==='row' && pageUids.has(e._uid)) {
+      if (lastGroup && !out.some(x=>x.type==='group' && x.label===lastGroup.label))
+        out.push(lastGroup)
+      out.push(e)
+    }
+  })
+  return out
+}
+
+function getVisibleColIndices() {
+  return columns.map((_,i)=>i).filter(i=>colVisible[i]!==false)
+}
+
+// ════════════════════════════════════════════════════════════════
+//  renderTable.js — virtual scroll + auto render
+// ════════════════════════════════════════════════════════════════
+function renderTable() {
+  const thead = document.getElementById('tableHead')
+  const tbody = document.getElementById('tableBody')
+  const visIdx = getVisibleColIndices()
+  const visColNames = visIdx.map(i => columns[i])
+  const colSpan = visColNames.length + 1
+
+  // Header
+  thead.innerHTML = ''
+  if (visColNames.length > 0) {
+    visColNames.forEach((col, vi) => {
+      const th = document.createElement('th')
+      const type = colTypes[visIdx[vi]] || 'text'
+      th.innerHTML = col + `<span class="type-chip type-${type}">${type}</span>`
+      if (sortCol === vi) th.className = sortDir===1?'sort-asc':'sort-desc'
+      th.onclick = () => sortByCol(vi)
+      thead.appendChild(th)
+    })
+    const thAct = document.createElement('th'); thAct.className = 'no-sort'
+    thead.appendChild(thAct)
+  } else {
+    const th = document.createElement('th'); th.className = 'no-sort'; th.textContent = 'DATA'
+    thead.appendChild(th)
+  }
+
+  // Stats
+  const filteredRows = getFilteredData().filter(e=>e.type==='row').length
+  const totalRows    = data.filter(e=>e.type==='row').length
+  document.getElementById('statTotal').textContent       = totalRows
+  document.getElementById('statGrup').textContent        = data.filter(e=>e.type==='group').length
+  document.getElementById('statGroupWrap').style.display = hasGroup ? '' : 'none'
+  const hasActiveFilter = searchKw || FilterEngine.count() > 0
+  document.getElementById('statSearch').style.display    = hasActiveFilter ? '' : 'none'
+  document.getElementById('statResult').textContent      = filteredRows
+  document.getElementById('statSort').style.display      = sortCol >= 0 ? '' : 'none'
+  document.getElementById('statSortCol').textContent     = sortCol>=0 ? (visColNames[sortCol]+(sortDir===1?' ↑':' ↓')) : ''
+  document.getElementById('statCols').style.display      = columns.length > 0 ? '' : 'none'
+  document.getElementById('statColsCount').textContent   = columns.length
+
+  // Pagination
+  const tp      = totalPages()
+  const showPg  = totalRows > 0 && pageSize > 0
+  document.getElementById('paginationBar').style.display = showPg ? 'flex' : 'none'
+  document.getElementById('statPage').style.display      = showPg ? '' : 'none'
+  if (showPg) {
+    document.getElementById('pgNum').textContent      = curPage
+    document.getElementById('pgTotal').textContent    = tp
+    document.getElementById('statPageNum').textContent    = curPage
+    document.getElementById('statPageTotal').textContent  = tp
+    const start = (curPage-1)*pageSize+1
+    const end   = Math.min(curPage*pageSize, filteredRows)
+    document.getElementById('pgRowInfo').innerHTML = `Baris <b>${start}–${end}</b> dari <b>${filteredRows}</b>`
+    document.getElementById('btnFirst').disabled = curPage===1
+    document.getElementById('btnPrev').disabled  = curPage===1
+    document.getElementById('btnNext').disabled  = curPage===tp
+    document.getElementById('btnLast').disabled  = curPage===tp
+  }
+
+  tbody.innerHTML = ''
+  const entries = getPaginatedData()
+
+  if (totalRows === 0) {
+    tbody.innerHTML = `<tr><td colspan="${colSpan}"><div class="empty-state">
+      <div class="es-icon">⚡</div><h3>Belum ada data</h3>
+      <p>Import file Excel untuk memulai.<br>Schema, form, dan filter otomatis terdeteksi.</p>
+    </div></td></tr>`
+    return
+  }
+
+  if (entries.filter(e=>e.type==='row').length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="no-data">
+      🔍 Tidak ada hasil untuk "<b style="color:var(--accent2)">${escapeHtml(searchKw || 'filter aktif')}</b>"
+    </td></tr>`
+    return
+  }
+
+  const safeKey = searchKw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+  const regex   = safeKey ? new RegExp(`(${safeKey})`,'gi') : null
+  const noColIdx = columns.findIndex(c => /^no\.?$/i.test(c.trim()))
+  let rowAnim = 0
+
+  entries.forEach(entry => {
+    const tr = document.createElement('tr')
+    if (entry.type === 'group') {
+      const isMergedSrc = entry.label.startsWith('📁 ')
+      tr.className = isMergedSrc ? 'merged-group-row' : 'group-row'
+      if (isMergedSrc && collapsedMerged.has(entry.label)) tr.classList.add('collapsed')
+      const td = document.createElement('td'); td.colSpan = colSpan
+      if (isMergedSrc) {
+        const grpRows = getRowsUnderGroup(entry.label)
+        const collapsed = collapsedMerged.has(entry.label)
+        td.innerHTML = escapeHtml(entry.label) +
+          `<span class="merged-count">${grpRows.length} baris · klik untuk ${collapsed?'tampilkan':'sembunyikan'}</span>`
+        tr.addEventListener('click', () => toggleMergedGroup(entry.label))
+      } else {
+        td.textContent = '📅 ' + entry.label
+      }
+      tr.appendChild(td)
+    } else {
+      tr.className = 'data-row'
+      tr.style.animationDelay = `${Math.min(rowAnim,30)*0.025}s`
+      visIdx.forEach((realCi, vi) => {
+        const td  = document.createElement('td')
+        const val = entry.cells[realCi] || ''
+        const type = colTypes[realCi] || 'text'
+        if (realCi === noColIdx) td.className = 'col-num'
+        else if (type==='date'||type==='datetime'||type==='time') td.className = 'col-date'
+        else if (type==='currency') td.className = 'col-currency'
+        else if (type==='percentage') td.className = 'col-percent'
+        else if (type==='boolean') {
+          const isTrue = /^(ya|yes|true|1|✓|v)$/i.test(val)
+          td.className = isTrue ? 'col-bool-true' : 'col-bool-false'
+        }
+        td.title = 'Klik dua kali untuk edit'
+        td.addEventListener('dblclick', () => startInlineEdit(td, entry, realCi))
+        td.innerHTML = hl(val, regex)
+        tr.appendChild(td)
+      })
+      const tdDel = document.createElement('td')
+      const uid   = entry._uid
+      tdDel.innerHTML = `<button class="btn btn-delete" onclick="deleteRow(${uid})">✕</button>`
+      tr.appendChild(tdDel)
+      rowAnim++
+    }
+    tbody.appendChild(tr)
+  })
+
+  applyCollapsedGroups()
+  updateSubtitle()
+}
+
+// ════════════════════════════════════════════════════════════════
+//  INLINE EDIT
+// ════════════════════════════════════════════════════════════════
+function startInlineEdit(td, entry, colIdx) {
+  if (td.querySelector('input')) return
+  const orig = entry.cells[colIdx] || ''
+  td.classList.add('editing')
+  const type = colTypes[colIdx] || 'text'
+  const inp = document.createElement('input')
+  inp.className = 'cell-edit-input'
+  inp.value = orig
+  inp.type = (type==='number'||type==='currency'||type==='percentage') ? 'number' : 'text'
+  const hint = document.createElement('div')
+  hint.className = 'cell-edit-hint'; hint.textContent = '↵ Simpan  ·  Esc Batal'
+  const wrapper = document.createElement('div')
+  wrapper.appendChild(inp); wrapper.appendChild(hint)
+  td.innerHTML = ''; td.appendChild(wrapper)
+  inp.focus(); inp.select()
+  const save = () => {
+    entry.cells[colIdx] = inp.value.trim()
+    td.classList.remove('editing')
+    renderTable()
+    showToast('✅ Data diperbarui')
+  }
+  const cancel = () => {
+    entry.cells[colIdx] = orig
+    td.classList.remove('editing')
+    renderTable()
+  }
+  inp.addEventListener('keydown', e => {
+    if (e.key==='Enter') save()
+    if (e.key==='Escape') cancel()
+  })
+  inp.addEventListener('blur', save)
+}
+
+// ════════════════════════════════════════════════════════════════
+//  MERGED GROUP COLLAPSE
+// ════════════════════════════════════════════════════════════════
+function toggleMergedGroup(label) {
+  if (collapsedMerged.has(label)) collapsedMerged.delete(label)
+  else collapsedMerged.add(label)
+  renderTable()
+}
+
+function applyCollapsedGroups() {
+  if (collapsedMerged.size === 0) return
+  const tbody = document.getElementById('tableBody')
+  const rows  = Array.from(tbody.querySelectorAll('tr'))
+  let hidden  = false; let currentMergedLabel = null
+  rows.forEach(tr => {
+    if (tr.classList.contains('merged-group-row')) {
+      const td = tr.querySelector('td')
+      if (td) {
+        // Extract label without count text
+        const txt = td.textContent || ''
+        const match = txt.match(/^(📁 [^\d]+)/)
+        currentMergedLabel = match ? match[1].trim() : null
+      }
+      hidden = currentMergedLabel ? collapsedMerged.has(currentMergedLabel) : false
+    } else if (hidden && (tr.classList.contains('data-row') || tr.classList.contains('group-row'))) {
+      tr.style.display = 'none'
+    }
+  })
+}
+
+function getRowsUnderGroup(label) {
+  const rows = []; let inGroup = false
+  for (const entry of data) {
+    if (entry.type==='group') { inGroup = (entry.label===label) }
+    else if (entry.type==='row' && inGroup) rows.push(entry)
+  }
+  return rows
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DYNAMIC FORM BUILDER
+// ════════════════════════════════════════════════════════════════
+function buildForm() {
+  const grid = document.getElementById('formGrid')
+  const hint = document.getElementById('formHint')
+  grid.innerHTML = ''
+
+  if (columns.length === 0) { hint.style.display = ''; return }
+  hint.style.display = 'none'
+
+  const noColIdx = columns.findIndex(c => /^no\.?$/i.test(c.trim()))
+  columns.forEach((col, i) => {
+    if (i === noColIdx) return // auto-number
+    const field = document.createElement('div')
+    field.className = 'form-field'
+    const lbl = document.createElement('label')
+    lbl.className = 'form-label'
+    const type = colTypes[i] || 'text'
+    lbl.innerHTML = escapeHtml(col) + ` <span class="type-badge">[${type}]</span>`
+    let inp
+    if (type==='boolean') {
+      inp = document.createElement('select')
+      inp.innerHTML = '<option value="">—</option><option value="Ya">Ya</option><option value="Tidak">Tidak</option>'
+    } else if (type==='date' || type==='datetime') {
+      inp = document.createElement('input')
+      inp.type = type==='datetime' ? 'datetime-local' : 'date'
+    } else if (type==='time') {
+      inp = document.createElement('input')
+      inp.type = 'time'
+    } else if (type==='number' || type==='currency' || type==='percentage') {
+      inp = document.createElement('input')
+      inp.type = 'number'; inp.step = 'any'
+      inp.placeholder = type==='percentage' ? '0.00' : '0'
+    } else {
+      inp = document.createElement('input')
+      inp.type = 'text'
+      // Autocomplete from existing values
+      const vals = [...new Set(data.filter(e=>e.type==='row').map(r=>r.cells[i]||'').filter(Boolean))]
+      if (vals.length > 0 && vals.length <= 50) {
+        const listId = `dl_${i}`
+        const dl = document.createElement('datalist')
+        dl.id = listId
+        vals.forEach(v => { const opt = document.createElement('option'); opt.value = v; dl.appendChild(opt) })
+        document.body.appendChild(dl)
+        inp.setAttribute('list', listId)
+      }
+    }
+    inp.id = `fCol_${i}`
+    inp.placeholder = col
+    field.appendChild(lbl); field.appendChild(inp)
+    grid.appendChild(field)
+  })
+
+  buildFormTargetSelector()
+}
+
+function buildFormTargetSelector() {
+  const wrap = document.getElementById('formTargetWrap')
+  const btns = document.getElementById('formTargetBtns')
+  if (!hasMergedSources || importedSources.length < 2) { wrap.style.display='none'; return }
+  wrap.style.display = ''
+  btns.innerHTML = ''
+  importedSources.forEach(src => {
+    const label = `📁 ${src.name}`
+    const btn = document.createElement('button')
+    btn.className = 'form-target-btn' + (formTargetSource===label ? ' active' : '')
+    btn.innerHTML = `📁 ${escapeHtml(src.name)} <span class="src-count">${getRowsUnderGroup(label).length}</span>`
+    btn.onclick = () => {
+      formTargetSource = label
+      btns.querySelectorAll('.form-target-btn').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      document.getElementById('formTargetInfo').textContent = `→ ke "${src.name}"`
+    }
+    btns.appendChild(btn)
+  })
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ADD ROW
+// ════════════════════════════════════════════════════════════════
+function addRow() {
+  if (columns.length === 0) return showToast('Import Excel dulu!','error')
+  const noColIdx = columns.findIndex(c => /^no\.?$/i.test(c.trim()))
+  const cells = columns.map((_, i) => {
+    if (i === noColIdx) return ''
+    const inp = document.getElementById(`fCol_${i}`)
+    return inp ? inp.value.trim() : ''
+  })
+
+  if (!cells.some((v,i) => i !== noColIdx && v)) return showToast('Isi minimal satu kolom!','warn')
+
+  const rowEntry = {type:'row', cells, _uid:++_uid}
+
+  if (hasMergedSources && formTargetSource) {
+    const gIdx = data.findIndex(e => e.type==='group' && e.label===formTargetSource)
+    if (gIdx !== -1) {
+      let insertAt = data.length
+      for (let i = gIdx+1; i < data.length; i++) {
+        if (data[i].type==='group') { insertAt = i; break }
+      }
+      data.splice(insertAt, 0, rowEntry)
+    } else data.push(rowEntry)
+  } else if (hasGroup) {
+    const todayStr = formatTanggal().toUpperCase()
+    const exists   = data.some(e => e.type==='group' && e.label===todayStr)
+    if (!exists) {
+      data.push({type:'group', label:todayStr}); data.push(rowEntry)
+    } else {
+      const gIdx = data.findIndex(e => e.type==='group' && e.label===todayStr)
+      let insertAt = data.length
+      for (let i = gIdx+1; i < data.length; i++) {
+        if (data[i].type==='group') { insertAt = i; break }
+      }
+      data.splice(insertAt, 0, rowEntry)
+    }
+  } else {
+    data.push(rowEntry)
+  }
+
+  cleanOrphanGroups(); renumberRows()
+  curPage = totalPages()
+  FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
+  buildFormTargetSelector()
+  renderTable()
+
+  columns.forEach((_,i) => {
+    const inp = document.getElementById(`fCol_${i}`)
+    if (inp) inp.value = ''
+  })
+  document.querySelector('#formGrid input,#formGrid select')?.focus()
+  showToast('✅ Data ditambahkan!')
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DELETE ROW
+// ════════════════════════════════════════════════════════════════
+function deleteRow(uid) {
+  const idx = data.findIndex(e => e._uid===uid)
+  if (idx === -1) return
+  undoStack = [{item:data[idx], index:idx}]
+  data.splice(idx, 1)
+  cleanOrphanGroups(); renumberRows()
+  if (curPage > totalPages()) curPage = totalPages()
+  FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
+  renderTable()
+  showToastUndo('Baris dihapus.', doUndoDelete)
+}
+
+function doUndoDelete() {
+  if (!undoStack.length) return
+  const {item, index} = undoStack.pop()
+  data.splice(Math.min(index, data.length), 0, item)
+  cleanOrphanGroups(); renumberRows()
+  FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
+  renderTable(); showToast('Baris dipulihkan!')
+}
+
+// ════════════════════════════════════════════════════════════════
+//  EXPORT
+// ════════════════════════════════════════════════════════════════
+function exportExcel() {
+  if (data.length === 0) return showToast('Data kosong!','error')
+  const displayData  = getDisplayData()
+  const customName   = (document.getElementById('exportNameInput').value||'').trim()
+  const defaultName  = (document.getElementById('pageTitle').textContent||'laporan').replace(/[^\w\s\-]/g,'').trim()||'laporan'
+  const finalName    = customName ? customName.replace(/[^\w\s\-().]/g,'').trim()||defaultName : defaultName
+  const ok = ExportEngine.toXLSX(displayData, columns, colVisible, finalName)
+  if (ok) showToast(`✅ Diekspor: "${finalName}.xlsx"`)
+}
+
+// ════════════════════════════════════════════════════════════════
+//  HAPUS SEMUA
+// ════════════════════════════════════════════════════════════════
+function confirmClearAll() {
+  if (data.length === 0) return showToast('Data sudah kosong!','warn')
+  const cnt = data.filter(e=>e.type==='row').length
+  showModal({
+    icon:'🗑️', title:'Hapus Semua Data',
+    desc:`<b>${cnt} baris</b> akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.`,
+    confirmLabel:'🗑 Hapus Semua', confirmClass:'danger',
+    onConfirm: () => {
+      data=[]; columns=[]; colTypes=[]; colVisible=[]; hasGroup=false
+      sortCol=-1; sortDir=1; curPage=1
+      FilterEngine.clearAll()
+      importedSources=[]; mergedGroups={}; formTargetSource=null; hasMergedSources=false
+      renderTable(); buildForm(); updateSubtitle()
+      buildColVisPanel()
+      document.getElementById('dynFilterBar').classList.remove('show')
+      document.getElementById('dynFilterBar').innerHTML = ''
+      document.getElementById('pageTitle').textContent = 'Universal Excel Engine'
+      document.getElementById('parseInfo').classList.remove('show')
+      document.getElementById('fileInput').value = ''
+      const tagsArea = document.getElementById('fileTagsArea')
+      tagsArea.innerHTML = ''
+      tagsArea.classList.remove('has-files')
+      document.getElementById('sheetSelector').classList.remove('show')
+      document.getElementById('exportNameInput').value = ''
+      _pendingWB = null
+      showToast('Semua data dihapus.')
+    }
+  })
+}
+
+// ════════════════════════════════════════════════════════════════
+//  SORT / PAGINATION
+// ════════════════════════════════════════════════════════════════
+function sortByCol(colIdx) {
+  if (colIdx === sortCol) {
+    if (sortDir===1) sortDir=-1
+    else { sortCol=-1; sortDir=1 }
+  } else { sortCol=colIdx; sortDir=1 }
+  curPage=1; renderTable()
+}
+
+function totalPages() {
+  if (pageSize === 0) return 1
+  return Math.max(1, Math.ceil(getFilteredData().filter(e=>e.type==='row').length / pageSize))
+}
+
+function goPage(n) {
+  curPage = Math.max(1, Math.min(n, totalPages())); renderTable()
+}
+
+function onPageSizeChange() {
+  pageSize = parseInt(document.getElementById('pageSizeSelect').value, 10)
+  curPage = 1; renderTable()
+}
+
+// ════════════════════════════════════════════════════════════════
+//  RESET / SEARCH CLEAR
+// ════════════════════════════════════════════════════════════════
+function clearSearch() {
+  const inp = document.getElementById('searchInput')
+  inp.value=''; searchKw=''
+  document.getElementById('searchClearBtn').classList.remove('visible')
+  curPage=1; renderTable(); inp.focus()
+}
+
+function resetAll() {
+  sortCol=-1; sortDir=1
+  const inp = document.getElementById('searchInput')
+  inp.value=''; searchKw=''
+  document.getElementById('searchClearBtn').classList.remove('visible')
+  FilterEngine.clearAll()
+  // Reset filter UI
+  FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
+  updateFilterBadge()
+  curPage=1; renderTable()
+  showToast('Semua filter & urutan direset.')
+}
+
+// ════════════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════════════
+function cleanOrphanGroups() {
+  const toRemove = []
+  for (let i = 0; i < data.length; i++) {
+    if (data[i].type !== 'group') continue
+    let has = false
+    for (let j = i+1; j < data.length; j++) {
+      if (data[j].type==='group') break
+      if (data[j].type==='row') { has=true; break }
+    }
+    if (!has) toRemove.push(i)
+  }
+  for (let i = toRemove.length-1; i >= 0; i--) data.splice(toRemove[i],1)
+}
+
+function renumberRows() {
+  const noColIdx = columns.findIndex(c => /^no\.?$/i.test(c.trim()))
+  let no = 1
+  data.forEach(e => {
+    if (e.type!=='row') return
+    if (noColIdx!==-1) e.cells[noColIdx] = String(no)
+    e._no = no++
+  })
+}
+
+function hl(text, regex) {
+  if (!regex || !text) return escapeHtml(text || '')
+  return escapeHtml(String(text)).replace(regex, m => `<span class="highlight">${m}</span>`)
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+}
+
+function updateSubtitle() {
+  const sub = document.getElementById('pageSubtitle')
+  if (columns.length===0) {
+    sub.textContent = 'Import file Excel — schema, form, dan filter menyesuaikan otomatis'
+  } else {
+    const types = [...new Set(colTypes)].join(' · ')
+    sub.textContent = `${columns.length} kolom · ${data.filter(e=>e.type==='row').length} baris${hasGroup?' · grup otomatis':''}${types?' · '+types:''}`
+  }
+}
+
+function formatDateLabel(date) {
+  const HARI  = ['MINGGU','SENIN','SELASA','RABU','KAMIS','JUMAT','SABTU']
+  const BULAN = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER']
+  return `${HARI[date.getDay()]}, ${date.getDate()} ${BULAN[date.getMonth()]} ${date.getFullYear()}`
+}
+
+function formatTime(val) {
+  if (!val) return ''
+  if (val instanceof Date) {
+    return `${String(val.getHours()).padStart(2,'0')}:${String(val.getMinutes()).padStart(2,'0')}`
+  }
+  const num = Number(val)
+  if (!isNaN(num) && num >= 0 && num < 1) {
+    const totalMin = Math.round(num*24*60)
+    return `${String(Math.floor(totalMin/60)).padStart(2,'0')}:${String(totalMin%60).padStart(2,'0')}`
+  }
+  return String(val).trim()
+}
+
+function formatTanggal() {
+  const HARI  = ['MINGGU','SENIN','SELASA','RABU','KAMIS','JUMAT','SABTU']
+  const BULAN = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER']
+  const d = new Date()
+  return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`
+}
+
+function showParseInfo(meta, rowCnt, fileName, types) {
+  const pi = document.getElementById('parseInfo')
+  const warns = []
+  if (meta.colsDropped > 0) warns.push(`<span class="pi-warn">⚠ ${meta.colsDropped} kolom kosong dihapus</span>`)
+  if (meta.hasGroupCol)     warns.push(`<span class="pi-ok">✔ Kolom grup terdeteksi</span>`)
+  const typeSummary = types ? [...new Set(types)].map(t=>`<b>${t}</b>`).join(' ') : ''
+  pi.innerHTML = `
+    <b>${escapeHtml(fileName)}</b> · Header baris <b>${meta.headerRow}</b> · 
+    <b>${meta.colsTrimmed}</b> kolom · <b>${rowCnt}</b> baris
+    ${typeSummary ? ' · Tipe: '+typeSummary : ''}
+    ${warns.length ? ' · '+warns.join(' · ') : ''}
+  `
+  pi.classList.add('show')
+}
+
+// ════════════════════════════════════════════════════════════════
+//  MODAL
+// ════════════════════════════════════════════════════════════════
+function showModal({icon, title, desc, confirmLabel, confirmClass, onConfirm}) {
+  // Remove any extra buttons from previous calls
+  const actions = document.querySelector('.modal-actions')
+  Array.from(actions.children).forEach(btn => {
+    if (btn.id !== 'modalConfirmBtn' && !btn.classList.contains('btn-modal-cancel')) btn.remove()
+  })
+  document.getElementById('modalIcon').textContent  = icon || '⚠️'
+  document.getElementById('modalTitle').textContent = title
+  document.getElementById('modalDesc').innerHTML    = desc
+  const btn = document.getElementById('modalConfirmBtn')
+  btn.textContent = confirmLabel || 'Ya, Lanjutkan'
+  btn.className   = 'btn-modal-confirm ' + (confirmClass || 'danger')
+  btn.onclick = () => { closeModal(); onConfirm() }
+  document.getElementById('modalOverlay').classList.add('show')
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show')
+}
+
+// ════════════════════════════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════════════════════════════
+let _toastTimer = null
+function showToast(msg, type='') {
+  const t = document.getElementById('toast')
+  document.getElementById('toastMsg').textContent = msg
+  const old = t.querySelector('.toast-undo'); if (old) old.remove()
+  t.className = 'toast show' + (type ? ` ${type}` : '')
+  clearTimeout(_toastTimer)
+  _toastTimer = setTimeout(() => { t.className='toast' }, 2800)
+}
+
+function showToastUndo(msg, onUndo) {
+  const t = document.getElementById('toast')
+  document.getElementById('toastMsg').textContent = msg + ' '
+  const old = t.querySelector('.toast-undo'); if (old) old.remove()
+  const btn = document.createElement('button')
+  btn.className = 'toast-undo'; btn.textContent = 'Undo'
+  btn.onclick = () => { clearTimeout(_toastTimer); t.className='toast'; onUndo() }
+  t.appendChild(btn)
+  t.className = 'toast show'
+  clearTimeout(_toastTimer)
+  _toastTimer = setTimeout(() => { t.className='toast' }, 4000)
+}
+</script>
+</body>
+</html>
