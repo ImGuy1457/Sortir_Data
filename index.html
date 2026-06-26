@@ -79,20 +79,6 @@ body{
 }
 .file-label:hover{background:var(--hover);border-color:var(--accent2)}
 input[type="file"]{display:none}
-/* FILE TAGS AREA - di atas toolbar */
-.file-tags-area{
-  display:none;flex-wrap:wrap;gap:6px;
-  padding:7px 10px;margin-bottom:8px;
-  background:rgba(250,204,21,.04);border:1px solid rgba(250,204,21,.15);
-  border-radius:8px;
-}
-.file-tags-area.has-files{display:flex}
-.file-name-badge{
-  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;
-  background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.25);
-  border-radius:6px;font-size:.72rem;color:var(--accent2);
-  font-family:'Space Mono',monospace;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
 
 /* SEARCH */
 .search-wrap{flex:1;min-width:180px;position:relative}
@@ -367,15 +353,13 @@ td.editing{padding:2px!important}
   </div>
 </div>
 
-<!-- FILE TAGS AREA - nama file ditampilkan di sini -->
-<div class="file-tags-area" id="fileTagsArea"></div>
 
 <!-- TOOLBAR -->
 <div class="toolbar">
   <div class="toolbar-group">
     <span class="toolbar-label">File</span>
     <label class="file-label" for="fileInput">📂 Pilih File
-      <input type="file" id="fileInput" accept=".xlsx,.xls">
+      <input type="file" id="fileInput" accept=".xlsx,.xls" multiple>
     </label>
     <button class="btn btn-primary"   onclick="importExcel('replace')">⚡ Ganti Data</button>
     <button class="btn btn-success"   onclick="importExcel('append')">➕ Tambah / Merge</button>
@@ -1096,18 +1080,12 @@ let hasMergedSources = false
 //  FILE & SHEET HANDLING
 // ════════════════════════════════════════════════════════════════
 function onFileSelected() {
-  const file = document.getElementById('fileInput').files[0]
-  const tagsArea = document.getElementById('fileTagsArea')
-  if (file) {
-    // Buat badge baru dan tambahkan ke area tag
-    const badge = document.createElement('span')
-    badge.className = 'file-name-badge'
-    const shortName = file.name.length > 25 ? file.name.slice(0,22)+'…' : file.name
-    badge.title = file.name
-    badge.textContent = '📄 ' + shortName
-    tagsArea.appendChild(badge)
-    tagsArea.classList.add('has-files')
-    // Read workbook to show sheet selector
+  const files = Array.from(document.getElementById('fileInput').files)
+  if (!files.length) return
+
+  if (files.length === 1) {
+    // Single file — show sheet selector
+    const file = files[0]
     const reader = new FileReader()
     reader.onload = e => {
       try {
@@ -1116,6 +1094,37 @@ function onFileSelected() {
       } catch(err) { showToast('Gagal membaca file: '+err.message,'error') }
     }
     reader.readAsBinaryString(file)
+  } else {
+    // Multiple files — import all sequentially, auto-merge
+    hideSheetSelector()
+    _pendingWB = null
+
+    var fileIndex = 0
+    function readNext() {
+      if (fileIndex >= files.length) {
+        showToast('\u2705 ' + files.length + ' file berhasil diimport!')
+        return
+      }
+      var file = files[fileIndex]
+      var reader = new FileReader()
+      reader.onload = function(e) {
+        try {
+          var wb = XLSX.read(e.target.result, {type:'binary', cellDates:true})
+          var sheetName = wb.SheetNames[0]
+          var ws = wb.Sheets[sheetName]
+          var rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
+          var title = file.name.replace(/\.(xlsx?|xls)$/i,'')
+          var mode = (fileIndex === 0 && data.filter(function(e){return e.type==='row'}).length === 0) ? 'replace_silent' : 'append'
+          _doImportRows(rows, title, sheetName, mode)
+        } catch(err) {
+          showToast('Gagal membaca "' + file.name + '": ' + err.message, 'error')
+        }
+        fileIndex++
+        readNext()
+      }
+      reader.readAsBinaryString(file)
+    }
+    readNext()
   }
 }
 
@@ -1881,9 +1890,6 @@ function confirmClearAll() {
       document.getElementById('pageTitle').textContent = 'Universal Excel Engine'
       document.getElementById('parseInfo').classList.remove('show')
       document.getElementById('fileInput').value = ''
-      const tagsArea = document.getElementById('fileTagsArea')
-      tagsArea.innerHTML = ''
-      tagsArea.classList.remove('has-files')
       document.getElementById('sheetSelector').classList.remove('show')
       document.getElementById('exportNameInput').value = ''
       _pendingWB = null
