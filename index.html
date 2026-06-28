@@ -1196,8 +1196,6 @@ function _doImportRows(rows, title, sheetName, mode) {
     _uid = result._lastUid
     showParseInfo(result._meta, rowCnt, title, result.colTypes)
 
-    document.getElementById('pageTitle').textContent = title
-
     if (mode === 'replace' || mode === 'replace_silent') {
       if (data.filter(e => e.type==='row').length > 0 && mode !== 'replace_silent') {
         pendingData = result.data; pendingCols = result.cols
