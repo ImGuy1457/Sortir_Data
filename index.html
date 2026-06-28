@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Universal Excel Engine</title>
-<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style/dist/xlsx.bundle.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -79,6 +79,20 @@ body{
 }
 .file-label:hover{background:var(--hover);border-color:var(--accent2)}
 input[type="file"]{display:none}
+/* FILE TAGS AREA - di atas toolbar */
+.file-tags-area{
+  display:none;flex-wrap:wrap;gap:6px;
+  padding:7px 10px;margin-bottom:8px;
+  background:rgba(250,204,21,.04);border:1px solid rgba(250,204,21,.15);
+  border-radius:8px;
+}
+.file-tags-area.has-files{display:flex}
+.file-name-badge{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;
+  background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.25);
+  border-radius:6px;font-size:.72rem;color:var(--accent2);
+  font-family:'Space Mono',monospace;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
 
 /* SEARCH */
 .search-wrap{flex:1;min-width:180px;position:relative}
@@ -106,23 +120,6 @@ input[type="file"]{display:none}
 .parse-info b{color:var(--accent)}
 .pi-warn{color:var(--orange)}
 .pi-ok{color:var(--green)}
-
-/* SHEET SELECTOR */
-.sheet-selector{
-  display:none;padding:10px 14px;background:rgba(250,204,21,.04);
-  border:1px solid rgba(250,204,21,.2);border-radius:10px;margin-bottom:12px;
-}
-.sheet-selector.show{display:block}
-.sheet-selector h4{font-size:.7rem;color:var(--accent2);font-family:'Space Mono',monospace;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
-.sheet-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.sheet-tab{
-  padding:5px 12px;border-radius:6px;border:1px solid var(--border);
-  background:var(--surface);color:var(--text);font-family:'Sora',sans-serif;
-  font-size:.78rem;font-weight:600;cursor:pointer;transition:all .2s;
-}
-.sheet-tab:hover{border-color:var(--accent2);color:var(--accent2)}
-.sheet-tab.active{background:rgba(250,204,21,.12);border-color:var(--accent2);color:var(--accent2)}
-.sheet-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 
 /* DYNAMIC FILTER BAR */
 .dyn-filter-bar{
@@ -256,22 +253,20 @@ td.editing{padding:2px!important}
 .form-grid input::placeholder{color:var(--muted)}
 .form-hint{padding:14px;color:var(--muted);font-size:.8rem;text-align:center;border:1px dashed var(--border);border-radius:8px;margin-bottom:11px}
 .form-target-label{font-size:.7rem;color:var(--muted);font-family:'Space Mono',monospace;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
-.form-target-btns{display:flex;gap:7px;flex-wrap:wrap}
+.form-target-btns{display:flex;gap:10px;flex-wrap:wrap}
+.form-target-item{position:relative;display:inline-flex;align-items:flex-start}
 .form-target-btn{
   padding:6px 12px;border-radius:8px;border:2px solid var(--border);background:var(--surface);
   color:var(--text);font-family:'Sora',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .2s;
 }
 .form-target-btn:hover{border-color:var(--accent);color:var(--accent)}
 .form-target-btn.active{background:rgba(0,212,255,.12);border-color:var(--accent);color:var(--accent)}
-
-/* EXPORT */
-.export-wrap{display:flex;align-items:center;gap:6px}
-.export-name-input{
-  padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;
-  color:var(--text);font-family:'Sora',sans-serif;font-size:.8rem;outline:none;width:160px;
+.form-target-remove{
+  position:absolute;right:-8px;top:-10px;width:18px;height:18px;border:none;border-radius:50%;
+  background:transparent;color:var(--red);font-size:18px;font-weight:700;line-height:18px;
+  cursor:pointer;z-index:2;padding:0;text-align:center;transition:transform .15s, color .15s;
 }
-.export-name-input:focus{border-color:var(--accent)}
-.export-name-input::placeholder{color:var(--muted)}
+.form-target-remove:hover{color:#fff;transform:scale(1.12)}
 
 /* MODAL */
 .modal-overlay{
@@ -353,6 +348,8 @@ td.editing{padding:2px!important}
   </div>
 </div>
 
+<!-- FILE TAGS AREA - nama file ditampilkan di sini -->
+<div class="file-tags-area" id="fileTagsArea"></div>
 
 <!-- TOOLBAR -->
 <div class="toolbar">
@@ -363,10 +360,7 @@ td.editing{padding:2px!important}
     </label>
     <button class="btn btn-primary"   onclick="importExcel('replace')">⚡ Ganti Data</button>
     <button class="btn btn-success"   onclick="importExcel('append')">➕ Tambah / Merge</button>
-    <div class="export-wrap">
-      <input type="text" id="exportNameInput" class="export-name-input" placeholder="Nama file ekspor...">
-      <button class="btn btn-secondary" onclick="exportExcel()">⬇ Export</button>
-    </div>
+    <button class="btn btn-secondary" onclick="exportExcel()">⬇ Export</button>
   </div>
   <div class="toolbar-divider"></div>
   <div class="toolbar-group">
@@ -389,16 +383,6 @@ td.editing{padding:2px!important}
 
 <!-- PARSE INFO -->
 <div class="parse-info" id="parseInfo"></div>
-
-<!-- SHEET SELECTOR -->
-<div class="sheet-selector" id="sheetSelector">
-  <h4>📋 Pilih Sheet</h4>
-  <div class="sheet-tabs" id="sheetTabs"></div>
-  <div class="sheet-actions">
-    <button class="btn btn-secondary" style="padding:5px 11px;font-size:.76rem" onclick="importAllSheets()">📥 Import Semua Sheet</button>
-    <button class="btn btn-primary"   style="padding:5px 11px;font-size:.76rem" onclick="importSelectedSheet()">✔ Import Sheet Ini</button>
-  </div>
-</div>
 
 <!-- DYNAMIC FILTER BAR -->
 <div class="dyn-filter-bar" id="dynFilterBar"></div>
@@ -1050,9 +1034,11 @@ let pendingData = [], pendingCols = [], pendingColTypes = [], pendingHasGroup = 
 let importedSources = []
 let formTargetSource = null
 
-// Multi-sheet state
+// Selected workbook state
 let _pendingWB = null
-let _selectedSheetIdx = 0
+let _pendingFileName = ''
+let _pendingImports = []
+let _queuedImportMode = null
 let hasMergedSources = false
 
 // ════════════════════════════════════════════════════════════════
@@ -1080,121 +1066,125 @@ let hasMergedSources = false
 //  FILE & SHEET HANDLING
 // ════════════════════════════════════════════════════════════════
 function onFileSelected() {
-  const files = Array.from(document.getElementById('fileInput').files)
+  const files = Array.from(document.getElementById('fileInput').files || [])
   if (!files.length) return
 
-  if (files.length === 1) {
-    // Single file — show sheet selector
-    const file = files[0]
+  _pendingWB = null
+  _pendingFileName = files[0].name
+  _pendingImports = []
+  _queuedImportMode = null
+  renderFileTags(files.map(file => file.name))
+
+  Promise.all(files.map(readExcelFile))
+    .then(items => {
+      _pendingImports = items
+      _pendingWB = items[0].wb
+      _pendingFileName = items[0].fileName
+      document.getElementById('fileInput').value = ''
+      showToast(`${items.length} file siap diimport.`)
+      if (_queuedImportMode) {
+        const mode = _queuedImportMode
+        _queuedImportMode = null
+        importExcel(mode)
+      }
+    })
+    .catch(err => {
+      _pendingImports = []
+      _pendingWB = null
+      _queuedImportMode = null
+      showToast('Gagal membaca file: '+err.message,'error')
+    })
+}
+
+function readExcelFile(file) {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = e => {
       try {
-        _pendingWB = XLSX.read(e.target.result, {type:'binary', cellDates:true})
-        showSheetSelector(_pendingWB)
-      } catch(err) { showToast('Gagal membaca file: '+err.message,'error') }
+        resolve({
+          fileName: file.name,
+          wb: XLSX.read(e.target.result, {type:'binary', cellDates:true})
+        })
+      } catch(err) {
+        reject(err)
+      }
     }
+    reader.onerror = () => reject(reader.error || new Error('File tidak dapat dibaca'))
     reader.readAsBinaryString(file)
-  } else {
-    // Multiple files — import all sequentially, auto-merge
-    hideSheetSelector()
-    _pendingWB = null
-
-    var fileIndex = 0
-    function readNext() {
-      if (fileIndex >= files.length) {
-        showToast('\u2705 ' + files.length + ' file berhasil diimport!')
-        return
-      }
-      var file = files[fileIndex]
-      var reader = new FileReader()
-      reader.onload = function(e) {
-        try {
-          var wb = XLSX.read(e.target.result, {type:'binary', cellDates:true})
-          var sheetName = wb.SheetNames[0]
-          var ws = wb.Sheets[sheetName]
-          var rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
-          var title = file.name.replace(/\.(xlsx?|xls)$/i,'')
-          var mode = (fileIndex === 0 && data.filter(function(e){return e.type==='row'}).length === 0) ? 'replace_silent' : 'append'
-          _doImportRows(rows, title, sheetName, mode)
-        } catch(err) {
-          showToast('Gagal membaca "' + file.name + '": ' + err.message, 'error')
-        }
-        fileIndex++
-        readNext()
-      }
-      reader.readAsBinaryString(file)
-    }
-    readNext()
-  }
-}
-
-function showSheetSelector(wb) {
-  const sel = document.getElementById('sheetSelector')
-  const tabs = document.getElementById('sheetTabs')
-  tabs.innerHTML = ''
-  if (wb.SheetNames.length === 1) {
-    // Single sheet — hide selector, auto-select
-    sel.classList.remove('show')
-    _selectedSheetIdx = 0
-    return
-  }
-  wb.SheetNames.forEach((name, i) => {
-    const btn = document.createElement('button')
-    btn.className = 'sheet-tab' + (i === 0 ? ' active' : '')
-    btn.textContent = name
-    btn.onclick = () => {
-      _selectedSheetIdx = i
-      tabs.querySelectorAll('.sheet-tab').forEach((t,ti) => t.classList.toggle('active', ti===i))
-    }
-    tabs.appendChild(btn)
   })
-  sel.classList.add('show')
-  _selectedSheetIdx = 0
 }
 
-function hideSheetSelector() {
-  document.getElementById('sheetSelector').classList.remove('show')
-}
-
-function importSelectedSheet() {
-  if (!_pendingWB) return showToast('Pilih file Excel dulu!','error')
-  const name = _pendingWB.SheetNames[_selectedSheetIdx]
-  const ws   = _pendingWB.Sheets[name]
-  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
-  _doImportRows(rows, document.getElementById('fileInput').files[0]?.name || name, name, 'ask')
-}
-
-function importAllSheets() {
-  if (!_pendingWB) return showToast('Pilih file Excel dulu!','error')
-  const file = document.getElementById('fileInput').files[0]
-  const base = (file?.name || 'file').replace(/\.(xlsx?|xls)$/i,'')
-  _pendingWB.SheetNames.forEach((sheetName, i) => {
-    const ws   = _pendingWB.Sheets[sheetName]
-    const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
-    const title = `${base} [${sheetName}]`
-    _doImportRows(rows, title, sheetName, i === 0 ? 'replace_silent' : 'append')
+function renderFileTags(pendingNames) {
+  const tagsArea = document.getElementById('fileTagsArea')
+  const names = importedSources.map(src => src.name)
+  const list = Array.isArray(pendingNames) ? pendingNames : (pendingNames ? [pendingNames] : [])
+  list.forEach(name => {
+    const cleanName = name.replace(/\.(xlsx?|xls)$/i,'')
+    if (!names.includes(cleanName)) names.push(cleanName)
   })
-  hideSheetSelector()
-  showToast(`✅ ${_pendingWB.SheetNames.length} sheet diimport!`)
-}
 
-// ════════════════════════════════════════════════════════════════
+  tagsArea.innerHTML = ''
+  tagsArea.classList.toggle('has-files', names.length > 0)
+
+  names.forEach(name => {
+    const badge = document.createElement('span')
+    badge.className = 'file-name-badge'
+    const shortName = name.length > 25 ? name.slice(0,22)+'...' : name
+    badge.title = name
+    badge.textContent = 'FILE ' + shortName
+    tagsArea.appendChild(badge)
+  })
+}
 //  IMPORT ENGINE
 // ════════════════════════════════════════════════════════════════
 function importExcel(mode) {
-  if (!_pendingWB) {
+  if (_pendingImports.length === 0 && _pendingWB) {
+    _pendingImports = [{fileName:_pendingFileName, wb:_pendingWB}]
+  }
+
+  if (_pendingImports.length === 0) {
     const file = document.getElementById('fileInput').files[0]
     if (!file) return showToast('Pilih file Excel dulu!','error')
-    // Trigger file read first
+    _queuedImportMode = mode
     return showToast('Tunggu file selesai dibaca...','warn')
   }
-  const name = _pendingWB.SheetNames[_selectedSheetIdx]
-  const ws   = _pendingWB.Sheets[name]
+
+  if (_pendingImports.length > 1) {
+    return importExcelBatch(mode)
+  }
+
+  const item = _pendingImports[0]
+  const name = item.wb.SheetNames[0]
+  const ws   = item.wb.Sheets[name]
   const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
-  const file = document.getElementById('fileInput').files[0]
-  const title = (file?.name || name).replace(/\.(xlsx?|xls)$/i,'')
-  hideSheetSelector()
+  const title = (item.fileName || name).replace(/\.(xlsx?|xls)$/i,'')
   _doImportRows(rows, title, name, mode)
+}
+
+function importExcelBatch(mode) {
+  const items = _pendingImports.slice()
+  const runBatch = () => {
+    items.forEach((item, idx) => {
+      const sheetName = item.wb.SheetNames[0]
+      const ws = item.wb.Sheets[sheetName]
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
+      const title = (item.fileName || sheetName).replace(/\.(xlsx?|xls)$/i,'')
+      const itemMode = mode === 'replace' && idx === 0 ? 'replace_silent' : 'append'
+      _doImportRows(rows, title, sheetName, itemMode)
+    })
+    showToast(`${items.length} file berhasil diimport.`)
+  }
+
+  if (mode === 'replace' && data.filter(e=>e.type==='row').length > 0) {
+    showModal({
+      icon:'!', title:'Ganti Semua Data',
+      desc:`<b>${items.length} file</b> akan diimport.<br><b>${data.filter(e=>e.type==='row').length} baris</b> lama akan digantikan, lalu file lain digabung otomatis.`,
+      confirmLabel:'Ya, Ganti', confirmClass:'warning',
+      onConfirm: runBatch
+    })
+  } else {
+    runBatch()
+  }
 }
 
 function _doImportRows(rows, title, sheetName, mode) {
@@ -1207,7 +1197,6 @@ function _doImportRows(rows, title, sheetName, mode) {
     showParseInfo(result._meta, rowCnt, title, result.colTypes)
 
     document.getElementById('pageTitle').textContent = title
-    document.getElementById('exportNameInput').placeholder = title
 
     if (mode === 'replace' || mode === 'replace_silent') {
       if (data.filter(e => e.type==='row').length > 0 && mode !== 'replace_silent') {
@@ -1318,6 +1307,7 @@ function _doSmartMerge(newData, newCols, newColTypes, newHasGroup, rowCnt, title
   buildColVisPanel()
   FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
   renderTable(); buildForm(); updateSubtitle()
+  renderFileTags()
   showToast(`✅ Merge berhasil! ${rowCnt} baris + ${mergedCols.length - oldCols.length} kolom baru.`)
 }
 
@@ -1343,6 +1333,7 @@ function applyImport(pd, pc, pct, phg) {
   buildColVisPanel()
   FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
   renderTable(); buildForm(); updateSubtitle()
+  renderFileTags()
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -1532,7 +1523,8 @@ function renderTable() {
 
   // Pagination
   const tp      = totalPages()
-  const showPg  = totalRows > 0 && pageSize > 0
+  const showPg  = totalRows > 0
+  const showingAll = pageSize === 0
   document.getElementById('paginationBar').style.display = showPg ? 'flex' : 'none'
   document.getElementById('statPage').style.display      = showPg ? '' : 'none'
   if (showPg) {
@@ -1540,13 +1532,13 @@ function renderTable() {
     document.getElementById('pgTotal').textContent    = tp
     document.getElementById('statPageNum').textContent    = curPage
     document.getElementById('statPageTotal').textContent  = tp
-    const start = (curPage-1)*pageSize+1
-    const end   = Math.min(curPage*pageSize, filteredRows)
+    const start = filteredRows === 0 ? 0 : (showingAll ? 1 : (curPage-1)*pageSize+1)
+    const end   = showingAll ? filteredRows : Math.min(curPage*pageSize, filteredRows)
     document.getElementById('pgRowInfo').innerHTML = `Baris <b>${start}–${end}</b> dari <b>${filteredRows}</b>`
-    document.getElementById('btnFirst').disabled = curPage===1
-    document.getElementById('btnPrev').disabled  = curPage===1
-    document.getElementById('btnNext').disabled  = curPage===tp
-    document.getElementById('btnLast').disabled  = curPage===tp
+    document.getElementById('btnFirst').disabled = showingAll || curPage===1
+    document.getElementById('btnPrev').disabled  = showingAll || curPage===1
+    document.getElementById('btnNext').disabled  = showingAll || curPage===tp
+    document.getElementById('btnLast').disabled  = showingAll || curPage===tp
   }
 
   tbody.innerHTML = ''
@@ -1757,13 +1749,16 @@ function buildForm() {
 function buildFormTargetSelector() {
   const wrap = document.getElementById('formTargetWrap')
   const btns = document.getElementById('formTargetBtns')
-  if (!hasMergedSources || importedSources.length < 2) { wrap.style.display='none'; return }
-  wrap.style.display = ''
   btns.innerHTML = ''
+  if (!hasMergedSources || importedSources.length === 0) { wrap.style.display='none'; return }
+  wrap.style.display = ''
   importedSources.forEach(src => {
     const label = `📁 ${src.name}`
+    const item = document.createElement('div')
+    item.className = 'form-target-item'
     const btn = document.createElement('button')
     btn.className = 'form-target-btn' + (formTargetSource===label ? ' active' : '')
+    btn.type = 'button'
     btn.innerHTML = `📁 ${escapeHtml(src.name)} <span class="src-count">${getRowsUnderGroup(label).length}</span>`
     btn.onclick = () => {
       formTargetSource = label
@@ -1771,13 +1766,51 @@ function buildFormTargetSelector() {
       btn.classList.add('active')
       document.getElementById('formTargetInfo').textContent = `→ ke "${src.name}"`
     }
-    btns.appendChild(btn)
+    const removeBtn = document.createElement('button')
+    removeBtn.type = 'button'
+    removeBtn.className = 'form-target-remove'
+    removeBtn.textContent = 'X'
+    removeBtn.title = `Hapus file ${src.name}`
+    removeBtn.onclick = e => {
+      e.stopPropagation()
+      removeImportedSource(src.name)
+    }
+    item.appendChild(btn)
+    item.appendChild(removeBtn)
+    btns.appendChild(item)
   })
 }
 
 // ════════════════════════════════════════════════════════════════
 //  ADD ROW
 // ════════════════════════════════════════════════════════════════
+function removeImportedSource(sourceName) {
+  const label = `📁 ${sourceName}`
+  const gIdx = data.findIndex(e => e.type==='group' && e.label===label)
+  if (gIdx === -1) return showToast('Sumber file tidak ditemukan.','error')
+
+  let endIdx = data.length
+  for (let i = gIdx + 1; i < data.length; i++) {
+    if (data[i].type === 'group') { endIdx = i; break }
+  }
+
+  const removedRows = data.slice(gIdx + 1, endIdx).filter(e => e.type==='row').length
+  data.splice(gIdx, endIdx - gIdx)
+  importedSources = importedSources.filter(src => src.name !== sourceName)
+  delete mergedGroups[label]
+  collapsedMerged.delete(label)
+  if (formTargetSource === label) formTargetSource = null
+  hasMergedSources = importedSources.length > 0
+  renumberRows()
+  if (curPage > totalPages()) curPage = totalPages()
+  FilterEngine.buildUI(document.getElementById('dynFilterBar'), columns, colTypes, data)
+  buildFormTargetSelector()
+  renderFileTags()
+  renderTable()
+  document.getElementById('formTargetInfo').textContent = ''
+  showToast(`${removedRows} baris dari "${sourceName}" dihapus.`)
+}
+
 function addRow() {
   if (columns.length === 0) return showToast('Import Excel dulu!','error')
   const noColIdx = columns.findIndex(c => /^no\.?$/i.test(c.trim()))
@@ -1861,9 +1894,8 @@ function doUndoDelete() {
 function exportExcel() {
   if (data.length === 0) return showToast('Data kosong!','error')
   const displayData  = getDisplayData()
-  const customName   = (document.getElementById('exportNameInput').value||'').trim()
   const defaultName  = (document.getElementById('pageTitle').textContent||'laporan').replace(/[^\w\s\-]/g,'').trim()||'laporan'
-  const finalName    = customName ? customName.replace(/[^\w\s\-().]/g,'').trim()||defaultName : defaultName
+  const finalName    = defaultName
   const ok = ExportEngine.toXLSX(displayData, columns, colVisible, finalName)
   if (ok) showToast(`✅ Diekspor: "${finalName}.xlsx"`)
 }
@@ -1890,9 +1922,13 @@ function confirmClearAll() {
       document.getElementById('pageTitle').textContent = 'Universal Excel Engine'
       document.getElementById('parseInfo').classList.remove('show')
       document.getElementById('fileInput').value = ''
-      document.getElementById('sheetSelector').classList.remove('show')
-      document.getElementById('exportNameInput').value = ''
+      const tagsArea = document.getElementById('fileTagsArea')
+      tagsArea.innerHTML = ''
+      tagsArea.classList.remove('has-files')
       _pendingWB = null
+      _pendingFileName = ''
+      _pendingImports = []
+      _queuedImportMode = null
       showToast('Semua data dihapus.')
     }
   })
